@@ -37,3 +37,9 @@ Thumbs.db
 
 # Old PNG artifacts at repo root
 *.png
+
+# CP-RBD generated results
+cp_rbd_results/
+
+# Reference PDFs
+*.pdf
