@@ -31,13 +31,15 @@ def get_algorithms(config, network, obj):
     }
 
 
-def run_single_experiment(config: RBDSimulationConfig, seed: int) -> Dict:
+def run_single_experiment(config: RBDSimulationConfig, seed: int,
+                          save_dir: str = None) -> Dict:
     rng = np.random.default_rng(seed)
     network = VECNetwork(config, rng)
     obj = ObjectiveCalculator(network)
     algos = get_algorithms(config, network, obj)
 
     results = {}
+    convergence_data = {}
     for key, algo in algos.items():
         start = time.time()
         sol = algo.run(rng)
@@ -48,6 +50,25 @@ def run_single_experiment(config: RBDSimulationConfig, seed: int) -> Dict:
             'feasible': bool(sol.feasible),
             'time_seconds': round(elapsed, 2),
         }
+        if hasattr(algo, 'convergence_history') and algo.convergence_history:
+            convergence_data[key] = algo.convergence_history
+
+    # Save convergence data
+    if save_dir and convergence_data:
+        os.makedirs(save_dir, exist_ok=True)
+        conv_path = os.path.join(save_dir, f'convergence_seed{seed}.csv')
+        with open(conv_path, 'w', newline='') as f:
+            writer = csv.writer(f)
+            writer.writerow(['algorithm', 'iteration', 'obj_energy', 'obj_delay',
+                             'obj_balance', 'obj_reliability'])
+            for alg, hist in convergence_data.items():
+                for entry in hist:
+                    if alg == 'td3':
+                        # TD3: (ep, reward, best_reward)
+                        writer.writerow([alg, entry[0], entry[1], entry[2], '', ''])
+                    else:
+                        # CP-RBD: (gen, energy, delay, balance, reliability)
+                        writer.writerow([alg, entry[0], entry[1], entry[2], entry[3], entry[4]])
 
     return results
 
@@ -75,7 +96,7 @@ def run_parameter_sweep(
         for seed in seeds:
             print(f'  seed={seed} ...')
             try:
-                results = run_single_experiment(cfg, seed)
+                results = run_single_experiment(cfg, seed, save_dir=output_dir)
                 for algo, r in results.items():
                     rows.append({
                         param_name: pv,
@@ -173,6 +194,7 @@ def run_single_config(config: RBDSimulationConfig, seed: int, output_dir: str) -
     algos = get_algorithms(config, network, obj)
 
     rows = []
+    convergence_data = {}
     for key, algo in algos.items():
         start = time.time()
         sol = algo.run(rng)
@@ -189,10 +211,25 @@ def run_single_config(config: RBDSimulationConfig, seed: int, output_dir: str) -
             'feasible': int(sol.feasible),
             'time_seconds': round(elapsed, 2),
         })
+        if hasattr(algo, 'convergence_history') and algo.convergence_history:
+            convergence_data[key] = algo.convergence_history
 
     with open(csv_path, 'w', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=rows[0].keys())
         writer.writeheader()
         writer.writerows(rows)
+
+    # Save convergence data from this single run
+    conv_path = os.path.join(output_dir, f'convergence_seed{seed}.csv')
+    with open(conv_path, 'w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerow(['algorithm', 'iteration', 'obj_energy', 'obj_delay',
+                         'obj_balance', 'obj_reliability'])
+        for alg, hist in convergence_data.items():
+            for entry in hist:
+                if alg == 'td3':
+                    writer.writerow([alg, entry[0], entry[1], entry[2], '', ''])
+                else:
+                    writer.writerow([alg, entry[0], entry[1], entry[2], entry[3], entry[4]])
 
     return csv_path

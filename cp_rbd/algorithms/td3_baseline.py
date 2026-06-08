@@ -128,6 +128,7 @@ class TD3Baseline:
         episode_rewards = []
         best_sol = None
         best_reward = -np.inf
+        self.convergence_history = []
 
         for ep in range(self.cfg.td3_episodes):
             sol = self._random_solution(rng)
@@ -154,6 +155,7 @@ class TD3Baseline:
 
             episode_rewards.append(reward)
             if ep % 50 == 0:
+                self.convergence_history.append((ep, reward, best_reward))
                 print(f"  TD3 ep {ep:3d}: reward={reward:.2e} best={best_reward:.2e}")
 
         return best_sol if best_sol else sol

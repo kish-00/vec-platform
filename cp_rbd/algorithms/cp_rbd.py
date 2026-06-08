@@ -28,6 +28,9 @@ class CPRBD:
         self.archive = []
         self.archive_size = config.population_size
 
+        # Convergence log: [(gen, energy, delay, balance, reliability), ...]
+        self.convergence_history = []
+
     def run(self, rng: np.random.Generator) -> CPRBDSolution:
         pop = [self._random_solution(rng) for _ in range(self.cfg.population_size // 2)]
 
@@ -38,6 +41,8 @@ class CPRBD:
 
             if gen % 50 == 0:
                 best = pop[0]
+                self.convergence_history.append((gen, best.objectives[0], best.objectives[1],
+                                                  best.objectives[2], best.objectives[3]))
                 print(f"  CP-RBD gen {gen:3d}: E={best.objectives[0]:.2e} "
                       f"D={best.objectives[1]:.2e} B={best.objectives[2]:.4f} "
                       f"R={best.objectives[3]:.2e}")

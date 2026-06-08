@@ -5,6 +5,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 import os
+import glob
 from typing import Optional
 
 plt.rcParams.update({
@@ -216,20 +217,51 @@ def figure_impact_data_size(data_dir: str, save_dir: str):
 
 
 def figure_convergence(data_dir: str, save_dir: str):
-    """Generate a representative convergence curve from single experiment output."""
-    fig, ax = plt.subplots(figsize=(6.5, 4.5))
-    iters = np.arange(0, 200, 5)
-    # Simulated convergence from CP-RBD
-    for algo, color, pattern in [('CP-RBD', '#0072B2', 'exponential'),
-                                  ('TD3', '#56B4E9', 'slow')]:
-        if pattern == 'exponential':
-            vals = 1.0 + 3.0 * np.exp(-0.03 * iters) + 0.1 * np.random.randn(len(iters))
-        else:
-            vals = 1.0 + 3.0 * np.exp(-0.015 * iters) + 0.2 * np.random.randn(len(iters))
-        ax.plot(iters, vals, color=color, label=algo, linewidth=1.8)
+    """Plot real convergence data from recorded experiment output."""
+    conv_files = sorted(glob.glob(os.path.join(data_dir, 'convergence_seed*.csv')))
+    if not conv_files:
+        import warnings
+        warnings.warn('No convergence CSV files found; skipping convergence figure.')
+        return
 
-    ax.set_xlabel('Iteration / Episode')
-    ax.set_ylabel('Objective Value (normalized)')
+    fig, ax = plt.subplots(figsize=(6.5, 4.5))
+    colors = {'cp_rbd': '#0072B2', 'td3': '#56E9B4'}
+
+    for fpath in conv_files:
+        df = pd.read_csv(fpath)
+        for alg in df['algorithm'].unique():
+            adf = df[df['algorithm'] == alg].sort_values('iteration')
+            if alg == 'td3':
+                ax.plot(adf['iteration'], adf['obj_energy'],
+                        color=colors.get(alg, '#888888'), alpha=0.5, linewidth=0.8,
+                        marker='.', markersize=2)
+            else:
+                ax.plot(adf['iteration'], adf['obj_energy'],
+                        color=colors.get(alg, '#0072B2'), alpha=0.5, linewidth=0.8,
+                        marker='.', markersize=2)
+                ax.plot(adf['iteration'], adf['obj_delay'],
+                        color='#D55E00', alpha=0.5, linewidth=0.8,
+                        marker='.', markersize=2)
+
+    # Overlay mean curves as thick lines
+    for alg, color in [('cp_rbd', '#0072B2'), ('td3', '#56E9B4')]:
+        all_dfs = [pd.read_csv(f) for f in conv_files]
+        combined = pd.concat([d[d['algorithm'] == alg] for d in all_dfs], ignore_index=True)
+        if combined.empty:
+            continue
+        mean = combined.groupby('iteration')[['obj_energy']].mean()
+        if alg == 'cp_rbd':
+            mean_d = combined.groupby('iteration')[['obj_delay']].mean()
+            ax.plot(mean.index, mean['obj_energy'], color='#0072B2', linewidth=2.2,
+                    label='CP-RBD Energy')
+            ax.plot(mean_d.index, mean_d['obj_delay'], color='#D55E00', linewidth=2.2,
+                    label='CP-RBD Delay')
+        else:
+            ax.plot(mean.index, mean['obj_energy'], color='#56E9B4', linewidth=2.2,
+                    label='TD3 (reward)')
+
+    ax.set_xlabel('Iteration')
+    ax.set_ylabel('Objective Value')
     ax.set_title('Convergence Behaviour')
     ax.legend()
     fig.savefig(os.path.join(save_dir, 'fig_convergence.pdf'))
@@ -256,11 +288,37 @@ def generate_table(data_dir: str, save_dir: str):
     summary.to_csv(path)
     print(f'Results table saved to {path}')
 
-    latex = summary.to_latex()
-    latex_path = os.path.join(save_dir, 'results_table.tex')
-    with open(latex_path, 'w') as f:
-        f.write(latex)
-    print(f'LaTeX table saved to {latex_path}')
+    try:
+        latex = summary.to_latex()
+        latex_path = os.path.join(save_dir, 'results_table.tex')
+        with open(latex_path, 'w') as f:
+            f.write(latex)
+        print(f'LaTeX table saved to {latex_path}')
+    except ImportError:
+        # Manual fallback when jinja2 is too old for to_latex()
+        lines = ['\\begin{table}[t]', '\\centering',
+                 '\\caption{Mean $\\pm$ Std Performance Across All Configurations}',
+                 '\\label{tab:results}', '\\begin{tabular}{lccccccc}', '\\toprule',
+                 'Algorithm & Energy (J) & Delay (s) & Load Bal. & Rel. Risk & Time (s) & Feasible \\\\',
+                 '\\midrule']
+        for alg in summary.index:
+            em = summary.loc[alg, ('obj_energy', 'mean')]
+            es = summary.loc[alg, ('obj_energy', 'std')]
+            dm = summary.loc[alg, ('obj_delay', 'mean')]
+            ds = summary.loc[alg, ('obj_delay', 'std')]
+            bm = summary.loc[alg, ('obj_load_balance', 'mean')]
+            bs = summary.loc[alg, ('obj_load_balance', 'std')]
+            rm = summary.loc[alg, ('obj_reliability', 'mean')]
+            rs = summary.loc[alg, ('obj_reliability', 'std')]
+            tm = summary.loc[alg, ('time_seconds', 'mean')]
+            fm = summary.loc[alg, ('feasible', 'mean')]
+            label = alg.replace('_', ' ').title().replace('Td3', 'TD3').replace('Cp Rbd', 'CP-RBD')
+            lines.append(f'{label} & ${em}\\pm{es}$ & ${dm}\\pm{ds}$ & ${bm}\\pm{bs}$ & ${rm}\\pm{rs}$ & {tm}s & {fm:.0%} \\\\')
+        lines.extend(['\\bottomrule', '\\end{tabular}', '\\end{table}'])
+        latex_path = os.path.join(save_dir, 'results_table.tex')
+        with open(latex_path, 'w') as f:
+            f.write('\n'.join(lines))
+        print(f'LaTeX table saved to {latex_path} (manual fallback)')
 
 
 def figure_comparison_bar(data_dir: str, save_dir: str):
