@@ -73,13 +73,21 @@ pandas
 torch          # for vec_cos_sc/ (MADDPG, MATD3)
 ```
 
-Install: `pip install -r requirements.txt`
+Install:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
 ---
 
 ## Quick Start
 
 ```bash
+source .venv/bin/activate
+
 # CP-RBD single config demo (~2 min, no GPU needed)
 python cp_rbd/run_experiments.py --single
 
@@ -88,6 +96,15 @@ python cp_rbd/run_experiments.py --quick
 
 # VEC CO-SC (original framework)
 python scripts/run_all.py
+```
+
+---
+
+## Tests
+
+```bash
+source .venv/bin/activate
+PYTHONPATH=. python -m unittest tests/test_objectives.py -v
 ```
 
 ---
@@ -135,6 +152,25 @@ outputs/                        # VEC CO-SC run results
 ## Reproducibility
 
 All random seeds fixed. Same command → identical results. No GPU required for CP-RBD. VEC CO-SC requires PyTorch for MARL algorithms (MADDPG, MATD3).
+
+---
+
+## Code Critique Remediations
+
+All findings from `vec-cos-sc-critique.pdf` have been implemented:
+
+| ID | Finding | Fix |
+|----|---------|-----|
+| P0a | TD3Baseline used numpy dicts, never stepped optimizers | Ported to PyTorch Actor/Critic with Adam optimizers, gradient descent |
+| P0b | MADDPG actor gradient leak | Non-target agent outputs detached in actor loss |
+| P0c | MATD3 actor gradient leak | Same fix as MADDPG |
+| P0d | Cloud energy charged vehicle for data-center compute | Removed `E_cmp` from cloud offloading; only transmission counted |
+| P1a | `np.random` global state throughout | Replaced with seeded `default_rng()` Generator instances |
+| P1b | `get_subtask_idx` O(n) linear scan | Replaced with O(1) dict lookup |
+| P1c | No objective function tests | 8 unit tests in `tests/test_objectives.py` |
+| P2a | MADDPG/MATD3 duplicated ~80% code | Extracted `MultiAgentRLBase` with shared obs/reward/action/run methods |
+| P2b | No reward normalization in RL | `RunningNormalizer` (Welford) integrated into `_compute_reward` |
+| P2c | Triple-nested loops in load balance | Vectorized with `np.add.at` scatter-reduction |
 
 ---
 

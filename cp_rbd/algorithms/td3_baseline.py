@@ -1,13 +1,91 @@
+"""TD3 baseline with proper PyTorch gradient updates.
+
+Previously used numpy dict-based "networks" that never performed gradient
+descent — Q-values were computed but no optimizer stepped the weights.
+This version ports to PyTorch with Adam optimizers and correct TD3 updates.
+"""
 import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
 from ..config import RBDSimulationConfig
 from ..models import VECNetwork, CPRBDSolution
 from ..objectives import ObjectiveCalculator
 
 
-class TD3Baseline:
-    """Baseline 5: Twin Delayed DDPG for continuous offloading control.
+def _layer_init(layer: nn.Linear, std: float = np.sqrt(2.0)) -> nn.Linear:
+    torch.nn.init.orthogonal_(layer.weight, std)
+    torch.nn.init.zeros_(layer.bias)
+    return layer
 
-    Uses aggregate per-vehicle actions to avoid dimension explosion with many subtasks.
+
+class Actor(nn.Module):
+    def __init__(self, state_dim: int, action_dim: int, hidden: int = 256):
+        super().__init__()
+        self.fc1 = _layer_init(nn.Linear(state_dim, hidden))
+        self.fc2 = _layer_init(nn.Linear(hidden, hidden))
+        self.out = _layer_init(nn.Linear(hidden, action_dim), std=0.01)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = F.relu(self.fc1(x))
+        x = F.relu(self.fc2(x))
+        return torch.tanh(self.out(x))
+
+
+class Critic(nn.Module):
+    def __init__(self, state_dim: int, action_dim: int, hidden: int = 256):
+        super().__init__()
+        self.fc1 = _layer_init(nn.Linear(state_dim + action_dim, hidden))
+        self.fc2 = _layer_init(nn.Linear(hidden, hidden))
+        self.out = _layer_init(nn.Linear(hidden, 1))
+
+    def forward(self, state: torch.Tensor, action: torch.Tensor) -> torch.Tensor:
+        x = torch.cat([state, action], dim=-1)
+        x = F.relu(self.fc1(x))
+        x = F.relu(self.fc2(x))
+        return self.out(x)
+
+
+class ReplayBuffer:
+    """Fixed-capacity replay buffer for TD3 transitions."""
+
+    def __init__(self, capacity: int, state_dim: int, action_dim: int,
+                 rng: np.random.Generator):
+        self.capacity = capacity
+        self.state = np.zeros((capacity, state_dim), dtype=np.float32)
+        self.next_state = np.zeros((capacity, state_dim), dtype=np.float32)
+        self.action = np.zeros((capacity, action_dim), dtype=np.float32)
+        self.reward = np.zeros(capacity, dtype=np.float32)
+        self.ptr = 0
+        self.size = 0
+        self.rng = rng
+
+    def add(self, s, a, r, s2):
+        idx = self.ptr
+        self.state[idx] = s
+        self.action[idx] = a
+        self.reward[idx] = r
+        self.next_state[idx] = s2
+        self.ptr = (self.ptr + 1) % self.capacity
+        self.size = min(self.size + 1, self.capacity)
+
+    def sample(self, batch_size: int):
+        idx = self.rng.integers(0, self.size, size=batch_size)
+        return {
+            's1': self.state[idx],
+            'a': self.action[idx],
+            'r': self.reward[idx],
+            's2': self.next_state[idx],
+        }
+
+    def __len__(self):
+        return self.size
+
+
+class TD3Baseline:
+    """Baseline 5: Twin Delayed DDPG (TD3) for continuous offloading control.
+
     State = [pos(2) + avail_mask(R) + server_loads(R)]
     Action = [offload_bias(V) + cpu_bias(V) + power(V*R) + bw_frac(V*R)]
     """
@@ -23,65 +101,60 @@ class TD3Baseline:
 
         state_dim = 2 + self.R + self.R
         act_dim = self.V + self.V + self.V * self.R + self.V * self.R
-
         self.s_dim = state_dim
         self.a_dim = act_dim
 
-        self._build_networks(state_dim, act_dim)
+        self.device = torch.device("cpu")
+        self.actor = Actor(state_dim, act_dim).to(self.device)
+        self.actor_target = Actor(state_dim, act_dim).to(self.device)
+        self.actor_target.load_state_dict(self.actor.state_dict())
 
-        self.lr = config.td3_learning_rate
+        self.critic1 = Critic(state_dim, act_dim).to(self.device)
+        self.critic1_target = Critic(state_dim, act_dim).to(self.device)
+        self.critic1_target.load_state_dict(self.critic1.state_dict())
+
+        self.critic2 = Critic(state_dim, act_dim).to(self.device)
+        self.critic2_target = Critic(state_dim, act_dim).to(self.device)
+        self.critic2_target.load_state_dict(self.critic2.state_dict())
+
+        self.actor_opt = torch.optim.Adam(self.actor.parameters(),
+                                          lr=config.td3_learning_rate)
+        self.critic_opt = torch.optim.Adam(
+            list(self.critic1.parameters()) + list(self.critic2.parameters()),
+            lr=config.td3_learning_rate,
+        )
+
         self.batch_size = config.td3_batch_size
         self.tau = config.td3_tau
         self.policy_noise = config.td3_policy_noise
         self.noise_clip = config.td3_noise_clip
         self.policy_freq = config.td3_policy_freq
+        self.gamma = 0.99
 
         self.total_it = 0
-        self.replay_buffer = []
+        self._noise_rng = np.random.default_rng(config.random_seeds[0])
+        self.replay = ReplayBuffer(config.td3_buffer_size, state_dim, act_dim,
+                                   rng=self._noise_rng)
 
-    def _build_networks(self, s_dim, a_dim):
-        def _actor():
-            return {'w1': np.random.randn(s_dim, 256).astype(np.float32) * 0.02,
-                    'b1': np.zeros(256, dtype=np.float32),
-                    'w2': np.random.randn(256, 256).astype(np.float32) * 0.02,
-                    'b2': np.zeros(256, dtype=np.float32),
-                    'w3': np.random.randn(256, a_dim).astype(np.float32) * 0.02,
-                    'b3': np.zeros(a_dim, dtype=np.float32)}
-
-        def _critic():
-            return {'w1': np.random.randn(s_dim + a_dim, 256).astype(np.float32) * 0.02,
-                    'b1': np.zeros(256, dtype=np.float32),
-                    'w2': np.random.randn(256, 256).astype(np.float32) * 0.02,
-                    'b2': np.zeros(256, dtype=np.float32),
-                    'w3': np.random.randn(256, 1).astype(np.float32) * 0.02,
-                    'b3': np.zeros(1, dtype=np.float32)}
-
-        self.actor = _actor()
-        self.actor_target = _actor()
-        self.critic1 = _critic()
-        self.critic1_target = _critic()
-        self.critic2 = _critic()
-        self.critic2_target = _critic()
-
-    def _act_forward(self, params, x):
-        h = np.maximum(x @ params['w1'] + params['b1'], 0)
-        h = np.maximum(h @ params['w2'] + params['b2'], 0)
-        return np.tanh(h @ params['w3'] + params['b3'])
-
-    def _critic_forward(self, params, x):
-        h = np.maximum(x @ params['w1'] + params['b1'], 0)
-        h = np.maximum(h @ params['w2'] + params['b2'], 0)
-        return h @ params['w3'] + params['b3']
-
-    def _soft_update(self, target, source):
-        for k in target:
-            target[k] = self.tau * source[k] + (1 - self.tau) * target[k]
+    # ------------------------------------------------------------------ old API compatibility
+    _build_networks = None
+    _act_forward = None
+    _critic_forward = None
+    _sample_batch = None
 
     def _get_state(self) -> np.ndarray:
         s = np.zeros(self.s_dim, dtype=np.float32)
         s[0:2] = self.net.vehicle_positions[0] / self.cfg.area_size[0]
         s[2:2+self.R] = self.net.available[0]
         return s
+
+    def _act(self, state: np.ndarray, noise_scale: float = 0.0) -> np.ndarray:
+        with torch.no_grad():
+            s = torch.from_numpy(state).float().unsqueeze(0)
+            a = self.actor(s).squeeze(0).cpu().numpy()
+        if noise_scale > 0:
+            a += self._noise_rng.normal(0, noise_scale, self.a_dim).astype(np.float32)
+        return np.clip(a, -1.0, 1.0)
 
     def _apply_action(self, action: np.ndarray, rng: np.random.Generator) -> CPRBDSolution:
         sol = CPRBDSolution(self.cfg, self.N)
@@ -124,6 +197,12 @@ class TD3Baseline:
         self.obj.evaluate(sol)
         return sol
 
+    def _soft_update(self, target: nn.Module, source: nn.Module) -> None:
+        with torch.no_grad():
+            for p, tp in zip(source.parameters(), target.parameters()):
+                tp.data.mul_(1 - self.tau)
+                tp.data.add_(self.tau * p.data)
+
     def run(self, rng: np.random.Generator) -> CPRBDSolution:
         episode_rewards = []
         best_sol = None
@@ -133,20 +212,16 @@ class TD3Baseline:
         for ep in range(self.cfg.td3_episodes):
             sol = self._random_solution(rng)
             state = self._get_state()
-            action = self._act_forward(self.actor, state)
-            noise = np.random.normal(0, self.policy_noise, self.a_dim).astype(np.float32)
-            action = np.clip(action + noise, -1, 1)
+            action = self._act(state, noise_scale=self.policy_noise)
 
             new_sol = self._apply_action(action, rng)
             reward = -float(new_sol.objectives.sum())
             if new_sol.constraint_violations > 1e-6:
                 reward -= 100.0 * new_sol.constraint_violations
 
-            self.replay_buffer.append((state.copy(), action.copy(), reward, self._get_state().copy()))
-            if len(self.replay_buffer) > self.cfg.td3_buffer_size:
-                self.replay_buffer.pop(0)
+            self.replay.add(state.copy(), action.copy(), reward, self._get_state().copy())
 
-            if len(self.replay_buffer) > self.batch_size:
+            if len(self.replay) > self.batch_size:
                 self._train_step()
 
             if reward > best_reward:
@@ -162,32 +237,38 @@ class TD3Baseline:
 
     def _train_step(self):
         self.total_it += 1
-        batch = self._sample_batch()
+        batch = self.replay.sample(self.batch_size)
 
-        noise = np.random.normal(0, self.policy_noise, size=(self.batch_size, self.a_dim))
-        noise = np.clip(noise, -self.noise_clip, self.noise_clip).astype(np.float32)
+        s_t = torch.from_numpy(batch['s1']).float()
+        a_t = torch.from_numpy(batch['a']).float()
+        r_t = torch.from_numpy(batch['r']).float().unsqueeze(1)
+        s2_t = torch.from_numpy(batch['s2']).float()
 
-        next_action = self._act_forward(self.actor_target, batch['s2'])
-        next_action = np.clip(next_action + noise, -1, 1)
-        sa = np.concatenate([batch['s2'], next_action], axis=1)
-        q1_target = self._critic_forward(self.critic1_target, sa).flatten()
-        q2_target = self._critic_forward(self.critic2_target, sa).flatten()
-        q_target = np.minimum(q1_target, q2_target)
-        q_target = np.clip(batch['r'] + 0.99 * q_target, -1e6, 1e6)
+        # ---- critic update ----
+        with torch.no_grad():
+            noise = (torch.randn_like(a_t) * self.policy_noise).clamp(
+                -self.noise_clip, self.noise_clip)
+            next_action = (self.actor_target(s2_t) + noise).clamp(-1.0, 1.0)
+            q1_target = self.critic1_target(s2_t, next_action)
+            q2_target = self.critic2_target(s2_t, next_action)
+            q_target = torch.min(q1_target, q2_target)
+            y = r_t + self.gamma * q_target
 
-        sa = np.concatenate([batch['s1'], batch['a']], axis=1)
-        q1 = self._critic_forward(self.critic1, sa).flatten()
-        q2 = self._critic_forward(self.critic2, sa).flatten()
+        q1 = self.critic1(s_t, a_t)
+        q2 = self.critic2(s_t, a_t)
+        critic_loss = F.mse_loss(q1, y) + F.mse_loss(q2, y)
 
+        self.critic_opt.zero_grad()
+        critic_loss.backward()
+        self.critic_opt.step()
+
+        # ---- delayed actor update ----
         if self.total_it % self.policy_freq == 0:
+            actor_loss = -self.critic1(s_t, self.actor(s_t)).mean()
+            self.actor_opt.zero_grad()
+            actor_loss.backward()
+            self.actor_opt.step()
+
             self._soft_update(self.actor_target, self.actor)
             self._soft_update(self.critic1_target, self.critic1)
             self._soft_update(self.critic2_target, self.critic2)
-
-    def _sample_batch(self) -> dict:
-        idx = np.random.choice(len(self.replay_buffer), self.batch_size, replace=False)
-        s1 = np.array([self.replay_buffer[i][0] for i in idx])
-        a = np.array([self.replay_buffer[i][1] for i in idx])
-        r = np.array([self.replay_buffer[i][2] for i in idx], dtype=np.float32)
-        s2 = np.array([self.replay_buffer[i][3] for i in idx])
-        return {'s1': s1, 'a': a, 'r': r, 's2': s2}

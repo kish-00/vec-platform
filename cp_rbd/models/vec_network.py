@@ -66,12 +66,17 @@ class VECNetwork:
 
         self.total_subtasks = len(self.app_map)
 
-    def get_subtask_idx(self, v: int, a: int, s: int) -> int:
-        """Get flat index for (vehicle, app, subtask)."""
+        # O(1) lookup: (v, a, s) -> flat index
+        self._subtask_index: dict = {}
         for i, (ve, ap, st) in enumerate(self.app_map):
-            if ve == v and ap == a and st == s:
-                return i
-        raise KeyError(f"Subtask ({v},{a},{s}) not found")
+            self._subtask_index[(ve, ap, st)] = i
+
+    def get_subtask_idx(self, v: int, a: int, s: int) -> int:
+        """Get flat index for (vehicle, app, subtask) in O(1)."""
+        try:
+            return self._subtask_index[(v, a, s)]
+        except KeyError:
+            raise KeyError(f"Subtask ({v},{a},{s}) not found")
 
     def compute_channel_rate(self, v: int, r: int, P_tx: float, B: float) -> float:
         """Shannon capacity: B * log2(1 + SINR)."""

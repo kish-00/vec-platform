@@ -5,7 +5,8 @@ import numpy as np
 class ReplayBuffer:
     """O(1) ring-buffer replay store (numpy fancy-indexing)."""
 
-    def __init__(self, capacity: int, num_agents: int, obs_dim: int, action_dim: int):
+    def __init__(self, capacity: int, num_agents: int, obs_dim: int, action_dim: int,
+                 rng: np.random.Generator | None = None):
         self.capacity = capacity
         self.num_agents = num_agents
         self.obs = np.zeros((capacity, num_agents, obs_dim), dtype=np.float32)
@@ -15,6 +16,7 @@ class ReplayBuffer:
         self.dones = np.zeros((capacity, num_agents), dtype=np.float32)
         self.ptr = 0
         self.size = 0
+        self.rng = rng if rng is not None else np.random.default_rng()
 
     def add(self, obs, actions, rewards, next_obs, done):
         self.obs[self.ptr] = obs
@@ -26,7 +28,7 @@ class ReplayBuffer:
         self.size = min(self.size + 1, self.capacity)
 
     def sample(self, batch_size: int):
-        idx = np.random.randint(0, self.size, size=batch_size)
+        idx = self.rng.integers(0, self.size, size=batch_size)
         return (
             self.obs[idx],
             self.actions[idx],

@@ -27,6 +27,7 @@ Thumbs.db
 # OpenCode / AI agent config
 .opencode/
 .sisyphus/
+CLAUDE.md
 
 # Generated results (run ./cp_rbd/run_experiments.py to reproduce)
 cp_rbd_results/

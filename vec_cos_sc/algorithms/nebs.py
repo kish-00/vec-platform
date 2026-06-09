@@ -35,7 +35,7 @@ class NEBS(AlgorithmBase):
                 sol.x[(v, k, i)] = chosen
 
         for s in range(R):
-            cached = np.random.choice(cfg.num_services, size=cfg.max_storage_per_server, replace=False)
+            cached = self.rng.choice(cfg.num_services, size=cfg.max_storage_per_server, replace=False)
             for k in range(cfg.num_services):
                 sol.y[(s, k)] = 1 if k in cached else 0
 

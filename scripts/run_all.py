@@ -13,7 +13,7 @@ from vec_cos_sc.algorithms import DCMOA, RandomSearch, NEBS, MADDPG, MATD3
 from vec_cos_sc.analysis import run_analysis
 
 SEED = 42
-np.random.seed(SEED)
+rng = np.random.default_rng(SEED)
 torch.manual_seed(SEED)
 
 OUTPUT_DIR = "outputs"

@@ -87,11 +87,10 @@ class ObjectiveEvaluator:
                     E = E_cmp + E_tx
                 else:
                     s_idx = 0
-                    E_cmp = cfg.kappa * (cfg.F_cloud * 1e9) ** 2 * C
                     P = sol.P_tx.get((v, s_idx), 0.1)
                     R_rate = self._transmission_rate(v, s_idx, sol)
                     E_tx = P * D / max(R_rate, 1.0)
-                    E = E_cmp + E_tx
+                    E = E_tx  # cloud: vehicle pays only for transmission
                 total += E
         return float(total)
 
@@ -104,17 +103,21 @@ class ObjectiveEvaluator:
     def evaluate_load_balance(self, sol) -> float:
         cfg = self.env.config
         R = cfg.num_mec_servers
-        U = np.zeros(R)
+        servers: list[int] = []
+        allocs: list[float] = []
         for (v, k), dag in self.env.vehicle_tasks.items():
             for i in range(dag.num_subtasks):
                 s = sol.x[(v, k, i)]
                 if 1 <= s <= R:
-                    s_idx = s - 1
-                    f_alloc = sol.f_alloc.get((v, k, i), cfg.F_edge * 1e9 * 0.05)
-                    U[s_idx] += f_alloc
+                    servers.append(s - 1)
+                    allocs.append(sol.f_alloc.get(
+                        (v, k, i), cfg.F_edge * 1e9 * 0.05
+                    ))
+        U = np.zeros(R, dtype=np.float64)
+        if servers:
+            np.add.at(U, servers, allocs)
         F_edge_max = self.env.F_edge_max
-        for s in range(R):
-            U[s] = U[s] / F_edge_max[s]
+        U = U / F_edge_max
         U_bar = float(np.mean(U))
         return float(np.sum((U - U_bar) ** 2))
 
