@@ -9,15 +9,15 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .base import MultiAgentRLBase
+from .base import MultiAgentRLBase, _layer_init
 
 
 class Critic(nn.Module):
     def __init__(self, joint_obs_dim: int, joint_action_dim: int, hidden: int = 256):
         super().__init__()
-        self.fc1 = nn.Linear(joint_obs_dim + joint_action_dim, hidden)
-        self.fc2 = nn.Linear(hidden, hidden)
-        self.out = nn.Linear(hidden, 1)
+        self.fc1 = _layer_init(nn.Linear(joint_obs_dim + joint_action_dim, hidden))
+        self.fc2 = _layer_init(nn.Linear(hidden, hidden))
+        self.out = _layer_init(nn.Linear(hidden, 1))
 
     def forward(self, joint_obs: torch.Tensor, joint_action: torch.Tensor) -> torch.Tensor:
         x = torch.cat([joint_obs, joint_action], dim=-1)
@@ -42,50 +42,6 @@ class MADDPG(MultiAgentRLBase):
 
     def _make_critic_opts(self, lr: float) -> list:
         return [torch.optim.Adam(c.parameters(), lr=lr) for c in self.critics]
-
-    def _update(self) -> None:
-        obs_b, act_b, rew_b, next_obs_b, done_b = self.replay.sample(self.batch_size)
-        obs_t = torch.from_numpy(obs_b).float()
-        act_t = torch.from_numpy(act_b).float()
-        rew_t = torch.from_numpy(rew_b).float()
-        next_obs_t = torch.from_numpy(next_obs_b).float()
-        done_t = torch.from_numpy(done_b).float()
-
-        with torch.no_grad():
-            next_actions = torch.zeros_like(act_t)
-            for i in range(self.V):
-                next_actions[:, i, :] = self.target_actors[i](next_obs_t[:, i, :])
-            joint_next_obs = next_obs_t.reshape(self.batch_size, -1)
-            joint_next_act = next_actions.reshape(self.batch_size, -1)
-
-        for i in range(self.V):
-            with torch.no_grad():
-                target_q = self.target_critics[i](joint_next_obs, joint_next_act)
-                target = rew_t[:, i].unsqueeze(1) + self.gamma * (1.0 - done_t[:, i].unsqueeze(1)) * target_q
-
-            joint_obs = obs_t.reshape(self.batch_size, -1)
-            joint_act = act_t.reshape(self.batch_size, -1)
-            q = self.critics[i](joint_obs, joint_act)
-            critic_loss = F.mse_loss(q, target)
-            self.critic_opts[i].zero_grad()
-            critic_loss.backward()
-            self.critic_opts[i].step()
-
-            new_actions = torch.zeros_like(act_t)
-            for j in range(self.V):
-                if j == i:
-                    new_actions[:, j, :] = self.actors[j](obs_t[:, j, :])
-                else:
-                    with torch.no_grad():
-                        new_actions[:, j, :] = self.actors[j](obs_t[:, j, :])
-            joint_new_act = new_actions.reshape(self.batch_size, -1)
-            actor_loss = -self.critics[i](joint_obs, joint_new_act).mean()
-            self.actor_opts[i].zero_grad()
-            actor_loss.backward()
-            self.actor_opts[i].step()
-
-            self._soft_update(self.critics[i], self.target_critics[i])
-            self._soft_update(self.actors[i], self.target_actors[i])
 
     def _update(self) -> None:
         obs_b, act_b, rew_b, next_obs_b, done_b = self.replay.sample(self.batch_size)

@@ -119,5 +119,8 @@ class MATD3(MultiAgentRLBase):
                 self.actor_opts[i].zero_grad()
                 actor_loss.backward()
                 self.actor_opts[i].step()
+
+        if self._update_count % self.policy_delay == 0:
+            for i in range(self.V):
                 self._soft_update(self.critics[i], self.target_critics[i])
                 self._soft_update(self.actors[i], self.target_actors[i])

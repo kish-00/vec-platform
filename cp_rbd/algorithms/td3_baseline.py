@@ -136,12 +136,6 @@ class TD3Baseline:
         self.replay = ReplayBuffer(config.td3_buffer_size, state_dim, act_dim,
                                    rng=self._noise_rng)
 
-    # ------------------------------------------------------------------ old API compatibility
-    _build_networks = None
-    _act_forward = None
-    _critic_forward = None
-    _sample_batch = None
-
     def _get_state(self) -> np.ndarray:
         s = np.zeros(self.s_dim, dtype=np.float32)
         s[0:2] = self.net.vehicle_positions[0] / self.cfg.area_size[0]

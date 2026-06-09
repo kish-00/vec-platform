@@ -87,6 +87,8 @@ class RunningNormalizer:
         return self.M2 / max(self.count, 1.0)
 
     def normalize(self, x: float) -> float:
+        if self.count < 2:
+            return float(x - self.mean)
         std = np.sqrt(self.var()) + self.epsilon
         return float((x - self.mean) / std)
 
@@ -218,8 +220,8 @@ class MultiAgentRLBase(AlgorithmBase):
         ])
         reward = float(-np.dot(self.weights, norm))
         if self.reward_normalizer is not None:
-            self.reward_normalizer.update(reward)
             reward = self.reward_normalizer.normalize(reward)
+            self.reward_normalizer.update(reward)
         return reward
 
     def _select_actions(self, obs: np.ndarray, explore: bool) -> np.ndarray:
@@ -244,6 +246,7 @@ class MultiAgentRLBase(AlgorithmBase):
             print(f"  [{self.name}]  episodes={self.episodes}  "
                   f"steps={self.max_steps}")
         for ep in range(self.episodes):
+            self.solution_cache.clear()
             obs = np.array([self._get_obs(v) for v in range(self.V)], dtype=np.float32)
             ep_reward = 0.0
             best_sol = None
