@@ -42,6 +42,8 @@ class VECSystemConfig:
     # Wireless channel
     sigma2: float = 1e-9               # white Gaussian noise power (W)
     P_max: float = 1.0                 # max transmission power (W)
+    path_loss_exp: float = 3.0         # path loss exponent
+    path_loss_const: float = 1e-3      # path loss constant (reference gain at 1m)
 
     # Vehicle mobility
     area_size: tuple = (1000.0, 1000.0)  # meters (X_max, Y_max)

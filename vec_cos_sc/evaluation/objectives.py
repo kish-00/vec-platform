@@ -31,8 +31,25 @@ class ObjectiveEvaluator:
             return 1e3
         P = sol.P_tx.get((v, s_idx), 0.1)
         B = sol.B_alloc.get((v, s_idx), cfg.B_vehicle_edge / max(1, cfg.num_vehicles))
-        h = 1.0
-        sinr = (P * h) / (cfg.sigma2 + 1e-12)
+
+        # Path loss: h = path_loss_const / dist^path_loss_exp
+        rsu_x, rsu_y = cfg.rsu_positions[s_idx]
+        vx, vy = self.env.vehicle_positions[v]
+        dist = max(np.hypot(vx - rsu_x, vy - rsu_y), 1.0)
+        pl = cfg.path_loss_const / (dist ** cfg.path_loss_exp)
+
+        # Inter-vehicle interference I_v,s (Eq 4)
+        interference = 0.0
+        for v2 in range(cfg.num_vehicles):
+            if v2 != v:
+                P2 = sol.P_tx.get((v2, s_idx), 0.0)
+                if P2 > 0:
+                    v2x, v2y = self.env.vehicle_positions[v2]
+                    d2 = max(np.hypot(v2x - rsu_x, v2y - rsu_y), 1.0)
+                    pl2 = cfg.path_loss_const / (d2 ** cfg.path_loss_exp)
+                    interference += P2 * pl2
+
+        sinr = (P * pl) / (interference + cfg.sigma2 + 1e-12)
         return float(B * np.log2(1.0 + sinr))
 
     def _subtask_time(self, v: int, k: int, i: int, sol) -> tuple:
