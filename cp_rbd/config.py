@@ -41,6 +41,10 @@ class RBDSimulationConfig:
     path_loss_exp: float = 3.0
     path_loss_const: float = 1e-3
 
+    # ------------------ Reliability (Eq 29) ------------------
+    beta_safety: float = 2.0              # safety factor for mean-variance bound
+    channel_cv: float = 0.15              # channel coefficient of variation for σ estimation
+
     # ------------------ CP-RBD Parameters ------------------
     cp_risk_threshold: float = 0.15       # risk threshold for critical-path tasks
     population_size: int = 100

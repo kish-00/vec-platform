@@ -78,13 +78,30 @@ class VECNetwork:
         except KeyError:
             raise KeyError(f"Subtask ({v},{a},{s}) not found")
 
-    def compute_channel_rate(self, v: int, r: int, P_tx: float, B: float) -> float:
-        """Shannon capacity: B * log2(1 + SINR)."""
+    def compute_channel_rate(self, v: int, r: int, P_tx: float, B: float,
+                              sol=None) -> float:
+        """Shannon capacity with inter-vehicle interference: B * log2(1 + SINR).
+
+        Eq (4): R = B * log2(1 + P*h / (I + N0))
+        where I = sum_{v' != v} P_{v'} * h_{v'} is aggregate uplink interference.
+        """
         dist = self.dist_matrix[v, r]
         if dist < 1.0:
             dist = 1.0
         pl = self.config.path_loss_const / (dist ** self.config.path_loss_exp)
-        sinr = (P_tx * pl) / self.config.sigma2
+
+        # Inter-vehicle interference I_v,s (Eq 4)
+        interference = 0.0
+        if sol is not None:
+            for v2 in range(self.config.num_vehicles):
+                if v2 != v:
+                    P2 = sol.P_tx[v2, r] if isinstance(sol.P_tx, np.ndarray) else 0.0
+                    if P2 > 0:
+                        d2 = self.dist_matrix[v2, r]
+                        pl2 = self.config.path_loss_const / (max(d2, 1.0) ** self.config.path_loss_exp)
+                        interference += P2 * pl2
+
+        sinr = (P_tx * pl) / (interference + self.config.sigma2)
         return float(B * np.log2(1.0 + sinr))
 
     def at(self, flat_idx: int) -> tuple:
