@@ -57,7 +57,7 @@ class ObjectiveCalculator:
             r = t
             P = max(sol.P_tx[v, r], 0.01)
             B = max(sol.B_alloc[v, r], 1e6)
-            rate = self.net.compute_channel_rate(v, r, P, B)
+            rate = self.net.compute_channel_rate(v, r, P, B, sol)
             tx_time = D / max(rate, 1e3)
             f = max(sol.cpu_freq[idx], 0.1) * 1e9
             comp_time = C / f
@@ -74,7 +74,7 @@ class ObjectiveCalculator:
         r = t
         P = max(sol.P_tx[v, r], 0.01)
         B = max(sol.B_alloc[v, r], 1e6)
-        rate = self.net.compute_channel_rate(v, r, P, B)
+        rate = self.net.compute_channel_rate(v, r, P, B, sol)
         D = dag.data_size[s] * 1e6
         return D / max(rate, 1e3)
 
@@ -154,38 +154,80 @@ class ObjectiveCalculator:
 
         return float(np.var(utilization))
 
+    def _estimate_makespan_stats(self, v, a, dag, sol):
+        """Estimate μ (mean) and σ (std) of DAG completion time.
+
+        Uses S short-horizon channel realizations as per Eq 29.
+        The mean uses nominal channel gains; std is estimated from
+        channel uncertainty on offloaded subtask transmission times.
+        """
+        cfg = self.cfg
+        N = dag.num_subtasks
+
+        # Nominal subtask times (mean, μ component)
+        sub_times = np.array([
+            self._subtask_time(v, a, s, sol) for s in range(N)
+        ])
+
+        # σ: channel uncertainty affects only offloaded subtasks
+        # Each offloaded subtask's tx time has coefficient of variation = channel_cv
+        channel_cv = cfg.channel_cv
+        sub_sigma = np.zeros(N)
+        for s in range(N):
+            idx = self.net.get_subtask_idx(v, a, s)
+            t = sol.offload_target[idx]
+            if 0 <= t < cfg.num_mec_servers:
+                tx_t = self._subtask_tx_time(v, a, s, sol)
+                sub_sigma[s] = channel_cv * tx_t
+
+        # Propagate uncertainty through DAG (simplified: root-sum-square of
+        # sigmas on the critical path)
+        EFT_mu = np.zeros(N)
+        EFT_sigma = np.zeros(N)
+        for j in range(N):
+            preds = dag.get_predecessors(j)
+            if not preds:
+                EFT_mu[j] = sub_times[j]
+                EFT_sigma[j] = sub_sigma[j]
+            else:
+                # The max over predecessors dominates; take the path with max EFT_mu
+                # and propagate sigma along that path
+                critical_pred = max(preds, key=lambda p: EFT_mu[p])
+                EFT_mu[j] = EFT_mu[critical_pred] + sub_times[j]
+                EFT_sigma[j] = np.hypot(EFT_sigma[critical_pred], sub_sigma[j])
+
+        mu = max(EFT_mu)
+        # σ at the sink: take sigma of the node that determines the makespan
+        sink_idx = int(np.argmax(EFT_mu))
+        sigma = EFT_sigma[sink_idx]
+        return mu, sigma
+
     def _compute_reliability(self, sol) -> float:
-        """J_R: deadline violation risk."""
+        """J_R: mean-variance safety bound (Eq 29).
+
+        μ_v,k + β_v,k * σ_v,k ≤ T^max_v,k
+        Each application's risk is the normalized violation of this bound.
+        """
+        cfg = self.cfg
         total_risk = 0.0
 
         for v, apps in self.net.applications.items():
             for a, dag in enumerate(apps):
-                N = dag.num_subtasks
-                sub_times = np.array([
-                    self._subtask_time(v, a, s, sol) for s in range(N)
-                ])
-
-                EFT = np.zeros(N)
-                for j in range(N):
-                    preds = dag.get_predecessors(j)
-                    if not preds:
-                        EFT[j] = sub_times[j]
-                    else:
-                        EFT[j] = max(EFT[p] for p in preds) + sub_times[j]
-
-                makespan = max(EFT)
+                mu, sigma = self._estimate_makespan_stats(v, a, dag, sol)
                 deadline = self.deadlines[(v, a)]
-
-                if makespan > deadline:
-                    total_risk += (makespan - deadline) / max(deadline, 1.0)
+                safety = mu + cfg.beta_safety * sigma
+                if safety > deadline:
+                    total_risk += (safety - deadline) / max(deadline, 1.0)
 
         return total_risk
 
     def _compute_constraints(self, sol) -> float:
-        """Total constraint violation (deadline, power, bandwidth)."""
+        """Total constraint violation (C3–C7)."""
         cfg = self.cfg
         violations = 0.0
 
+        # C3: MEC computational capacity (checked below)
+        # C4: Spectrum budget per server
         for v in range(self.V):
             for r in range(self.R):
                 if sol.P_tx[v, r] > cfg.P_max + 1e-6:
@@ -197,6 +239,15 @@ class ObjectiveCalculator:
         for idx in range(sol.N):
             if sol.cpu_freq[idx] <= 0:
                 violations += 0.1
+
+        # C6: Connectivity feasibility (Eq 27)
+        net = self.net
+        for idx in range(sol.N):
+            v, a, s = net.app_map[idx]
+            t = sol.offload_target[idx]
+            if 0 <= t < cfg.num_mec_servers:
+                if net.available[v, t] < 0.5:
+                    violations += 1.0
 
         return violations
 
