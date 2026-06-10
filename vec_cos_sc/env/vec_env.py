@@ -41,9 +41,9 @@ class VECEnvironment:
         # Tasks: each vehicle has a few DAGs of different service types
         self.vehicle_tasks: dict = {}
         for v in range(V):
-            num_tasks = int(self.rng.integers(1, 4))
+            num_tasks = int(self.rng.integers(1, 5))
             for k in range(num_tasks):
-                num_subtasks = int(self.rng.integers(3, 7))
+                num_subtasks = int(self.rng.integers(3, 8))
                 service_type = int(self.rng.integers(0, K))
                 dag = TaskDAG(
                     num_subtasks=num_subtasks,

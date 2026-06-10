@@ -52,6 +52,19 @@ class ObjectiveEvaluator:
         sinr = (P * pl) / (interference + cfg.sigma2 + 1e-12)
         return float(B * np.log2(1.0 + sinr))
 
+    @staticmethod
+    def _nearest_rsu(v: int, env) -> int:
+        cfg = env.config
+        vx, vy = env.vehicle_positions[v]
+        best_idx, best_dist = 0, float("inf")
+        for r in range(cfg.num_mec_servers):
+            rx, ry = cfg.rsu_positions[r]
+            d = np.hypot(vx - rx, vy - ry)
+            if d < best_dist and env.availability.get((v, r, 0), 0) == 1:
+                best_dist = d
+                best_idx = r
+        return best_idx
+
     def _subtask_time(self, v: int, k: int, i: int, sol) -> tuple:
         cfg = self.env.config
         s = sol.x[(v, k, i)]
@@ -69,7 +82,7 @@ class ObjectiveEvaluator:
             y_cached = sol.y.get((s_idx, service_type), 0)
             T = D / R_rate + (1 - y_cached) * (cfg.service_data_size / cfg.B_edge_cloud) + C / f_alloc
         else:
-            s_idx = 0
+            s_idx = self._nearest_rsu(v, self.env)
             R_rate = self._transmission_rate(v, s_idx, sol)
             T = D / R_rate + D / cfg.B_edge_cloud + C / (cfg.F_cloud * 1e9)
         return T, C
@@ -103,7 +116,7 @@ class ObjectiveEvaluator:
                     E_tx = P * D / max(R_rate, 1.0)
                     E = E_cmp + E_tx
                 else:
-                    s_idx = 0
+                    s_idx = self._nearest_rsu(v, self.env)
                     P = sol.P_tx.get((v, s_idx), 0.1)
                     R_rate = self._transmission_rate(v, s_idx, sol)
                     E_tx = P * D / max(R_rate, 1.0)

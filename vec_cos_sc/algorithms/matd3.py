@@ -120,7 +120,10 @@ class MATD3(MultiAgentRLBase):
                 actor_loss.backward()
                 self.actor_opts[i].step()
 
+        # Critics update every step (standard TD3/MATD3)
+        for i in range(self.V):
+            self._soft_update(self.critics[i], self.target_critics[i])
+        # Actor (policy) target updates are delayed (policy_delay)
         if self._update_count % self.policy_delay == 0:
             for i in range(self.V):
-                self._soft_update(self.critics[i], self.target_critics[i])
                 self._soft_update(self.actors[i], self.target_actors[i])

@@ -220,8 +220,8 @@ class MultiAgentRLBase(AlgorithmBase):
         ])
         reward = float(-np.dot(self.weights, norm))
         if self.reward_normalizer is not None:
-            reward = self.reward_normalizer.normalize(reward)
             self.reward_normalizer.update(reward)
+            reward = self.reward_normalizer.normalize(reward)
         return reward
 
     def _select_actions(self, obs: np.ndarray, explore: bool) -> np.ndarray:
