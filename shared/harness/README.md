@@ -1,19 +1,31 @@
 # Unified Comparison Harness
 
-Single harness that runs all methods from all packages on identical candidate
-sets, schedulers, contact windows, admission, and replay paths — enabling
-apples-to-apples comparison between CP-RBD's 7 algorithms, SACRA-PF's 13
-baselines + 4 ablations, and VFC-Offloading-RL's RL vs greedy/conventional.
+Single harness that runs all methods from all packages on identical cells —
+enabling apples-to-apples comparison between CP-RBD's 7 algorithms,
+SACRA-PF's 13 baselines + 4 ablations, and VFC-Offloading-RL's RL vs
+greedy/conventional.
 
-## Planned structure
+## Implementation
 
-- `shared/harness/compare.py` — top-level entrypoint: `--package`, `--method`,
-  `--scenario`, `--reps`
-- `shared/harness/registry.py` — method registry (each package registers its
-  algorithms under a common interface)
-- `shared/harness/report.py` — unified CSV/JSON summary + figures
+- `shared/harness/harness.py` — `MethodAdapter`, `ComparisonReport`,
+  `CompareHarness`. Register each package's algorithms as adapters, then call
+  `run_all()` to run them on paired per-cell seeds.
+- `shared/tests/test_harness.py` — unit tests for registration, CSV export
+  (union of metric keys), empty registry, per-density stats, and paired seeds.
 
-## Status
+## Usage (from repo root)
 
-Scaffold only. Each package currently has its own runner; unification is the
-next milestone after consolidation.
+```python
+from shared.harness import CompareHarness, MethodAdapter
+
+harness = CompareHarness(global_seed=42, results_dir="results/raw")
+harness.register(MethodAdapter("CP-RBD", "cp-rbd",
+                               lambda s, d, r, seed: {"J_E": 1.0}))
+harness.register(MethodAdapter("SACRA-PF", "sacra-pf",
+                               lambda s, d, r, seed: {"J_E": 1.0}))
+report = harness.run_all(densities=[0.5, 1.0], reps=3, scenario="baseline")
+harness.to_csv(report, "results/summary.csv")
+```
+
+Status: scaffold — zero `MethodAdapter`s are registered yet. The next
+milestone is wiring CP-RBD's 7 algorithms and SACRA-PF's methods as adapters.

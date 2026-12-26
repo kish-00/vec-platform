@@ -56,6 +56,81 @@ TABLE_COLUMNS: Dict[str, List[str]] = {
 
 REQUIRED_FILES = list(TABLE_COLUMNS.keys()) + ["meta"]
 
+# Schema contract version. Bump whenever the table/column/validation contract
+# changes; recorded alongside each dataset via meta.json["schema_version"].
+SCHEMA_VERSION = "1.0"
+
+# meta.json fields that must be present and their expected types.
+META_SCHEMA: Dict[str, type] = {
+    "schema_version": str,
+    "generator_seed": int,
+    "n_vehicles": int,
+    "pool_horizon_s": float,
+    "arrival_rate_per_vehicle": float,
+    "notes": str,
+}
+
+# Float columns that must be finite (reject NaN / Inf) after coercion.
+FINITE_FLOAT_COLUMNS: Dict[str, List[str]] = {
+    "dags": ["arrival_time_s", "deadline_s"],
+    "tasks": ["cycles", "in_bits", "out_bits"],
+    "mobility": ["x_m", "speed_mps"],
+}
+
+
+def _coerce_int(row: dict, col: str, context: str) -> int:
+    """Strict integer coercion: reject non-integral numeric strings."""
+    raw = row.get(col)
+    if raw is None or str(raw).strip() == "":
+        raise DatasetError(f"{context}: missing value for column {col!r}")
+    text = str(raw).strip()
+    try:
+        f = float(text)
+    except (ValueError, TypeError) as exc:
+        raise DatasetError(
+            f"{context}: column {col!r} value {raw!r} is not numeric"
+        ) from exc
+    if not f.is_integer():
+        raise DatasetError(
+            f"{context}: column {col!r} value {raw!r} is not an integer"
+        )
+    return int(f)
+
+
+def _coerce_float(row: dict, col: str, context: str) -> float:
+    """Strict float coercion: reject non-numeric values; finiteness checked by caller."""
+    raw = row.get(col)
+    if raw is None or str(raw).strip() == "":
+        raise DatasetError(f"{context}: missing value for column {col!r}")
+    text = str(raw).strip()
+    try:
+        return float(text)
+    except (ValueError, TypeError) as exc:
+        raise DatasetError(
+            f"{context}: column {col!r} value {raw!r} is not numeric"
+        ) from exc
+
+
+def _validate_meta(meta: object, context: str) -> dict:
+    """Validate meta.json structure; return the parsed dict or raise DatasetError."""
+    if not isinstance(meta, dict):
+        raise DatasetError(f"{context}: meta.json must contain a JSON object")
+    missing = [k for k in META_SCHEMA if k not in meta]
+    if missing:
+        raise DatasetError(f"{context}: meta.json missing keys: {', '.join(missing)}")
+    for k, typ in META_SCHEMA.items():
+        if not isinstance(meta[k], typ):
+            raise DatasetError(
+                f"{context}: meta.json key {k!r} must be {typ.__name__}, "
+                f"got {type(meta[k]).__name__}"
+            )
+    if meta["schema_version"] != SCHEMA_VERSION:
+        raise DatasetError(
+            f"{context}: meta.json schema_version {meta['schema_version']!r} != "
+            f"expected {SCHEMA_VERSION!r}"
+        )
+    return meta
+
 
 @dataclass
 class Dataset:
@@ -89,26 +164,33 @@ def _read_csv(path: Path) -> List[dict]:
         return list(csv.DictReader(fh))
 
 
-def _coerce(row: dict, spec: Dict[str, type], context: str) -> dict:
+def _coerce_row(row: dict, spec: Dict[str, type], context: str) -> dict:
+    """Coerce a CSV row with strict int/float typing.
+
+    Integer columns reject fractional values (e.g. ``1.9``); float columns
+    accept any numeric value (finiteness is enforced separately).
+    """
     out: Dict[str, object] = {}
     for col, typ in spec.items():
-        raw = row.get(col)
-        if raw is None or str(raw).strip() == "":
-            raise DatasetError(f"{context}: missing value for column {col!r}")
-        try:
-            if typ is int:
-                out[col] = int(float(str(raw).strip()))
-            else:
-                out[col] = float(str(raw).strip())
-        except (ValueError, TypeError) as exc:
-            raise DatasetError(
-                f"{context}: column {col!r} value {raw!r} is not numeric"
-            ) from exc
+        if typ is int:
+            out[col] = _coerce_int(row, col, context)
+        else:
+            out[col] = _coerce_float(row, col, context)
     return out
 
 
-def _kahn_acyclic(nodes: List[int],
-                  adj: Dict[int, List[int]]) -> bool:
+def _assert_finite(table: str, coerced: List[dict], context: str) -> None:
+    """Reject NaN / Inf in finite float columns (V11-equivalent for all tables)."""
+    for col in FINITE_FLOAT_COLUMNS.get(table, []):
+        for row in coerced:
+            v = row[col]
+            if not np.isfinite(v):
+                raise DatasetError(
+                    f"{context}: column {col!r} value {v!r} is not finite"
+                )
+
+
+def _kahn_acyclic(nodes: List[int], adj: Dict[int, List[int]]) -> bool:
     """Return True if the directed graph (nodes, adj) is acyclic."""
     indeg = {n: 0 for n in nodes}
     for u in nodes:
@@ -148,21 +230,37 @@ def load(path: str | Path) -> Dataset:
     raw: Dict[str, List[dict]] = {}
     for table, cols in TABLE_COLUMNS.items():
         # V2 — exact column names
-        with open(root / f"{table}.csv", newline="") as fh:
-            reader = csv.reader(fh)
-            header = next(reader, None)
+        try:
+            with open(root / f"{table}.csv", newline="") as fh:
+                reader = csv.reader(fh)
+                header = next(reader, None)
+        except OSError as exc:
+            raise DatasetError(
+                f"V1: cannot read {table}.csv in {root}: {exc}"
+            ) from exc
         if header is None:
             raise DatasetError(f"V2: {table}.csv has no header row")
         if [c.strip() for c in header] != cols:
             raise DatasetError(
                 f"V2: {table}.csv columns {header} != expected {cols}"
             )
-        raw[table] = _read_csv(root / f"{table}.csv")
+        try:
+            raw[table] = _read_csv(root / f"{table}.csv")
+        except OSError as exc:
+            raise DatasetError(
+                f"V1: cannot read {table}.csv in {root}: {exc}"
+            ) from exc
 
-    with open(root / "meta.json") as fh:
-        meta = json.load(fh)
+    try:
+        with open(root / "meta.json") as fh:
+            meta = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise DatasetError(
+            f"V1: cannot read/parse meta.json in {root}: {exc}"
+        ) from exc
 
-    n_vehicles = int(meta.get("n_vehicles", 0))
+    meta = _validate_meta(meta, f"meta.json in {root}")
+    n_vehicles = int(meta["n_vehicles"])
 
     # Coerce & validate per table
     coerced: Dict[str, List[dict]] = {}
@@ -178,9 +276,10 @@ def load(path: str | Path) -> Dataset:
     }
     for table, spec in specs.items():
         coerced[table] = [
-            _coerce(row, spec, f"{table}.csv row {i}") for i, row
+            _coerce_row(row, spec, f"{table}.csv row {i}") for i, row
             in enumerate(raw[table])
         ]
+        _assert_finite(table, coerced[table], f"{table}.csv")
 
     dags = coerced["dags"]
     tasks = coerced["tasks"]
@@ -204,6 +303,13 @@ def load(path: str | Path) -> Dataset:
             raise DatasetError(
                 f"V4: edges.csv references unknown dag_id {e['dag_id']}"
             )
+
+    # V4b — (dag_id, task_id) unique within tasks.csv
+    task_id_pairs = [(t["dag_id"], t["task_id"]) for t in tasks]
+    if len(task_id_pairs) != len(set(task_id_pairs)):
+        raise DatasetError(
+            "V4b: (dag_id, task_id) is not unique in tasks.csv"
+        )
 
     # V5 — vehicle_id range
     for d in dags:
@@ -255,11 +361,18 @@ def load(path: str | Path) -> Dataset:
     task_ids: Dict[int, set] = {}
     for t in tasks:
         task_ids.setdefault(t["dag_id"], set()).add(t["task_id"])
+    seen_edges: set = set()
     for e in edges:
         if e["src"] == e["dst"]:
             raise DatasetError(
                 f"V9: self-loop edge in dag {e['dag_id']}"
             )
+        edge_key = (e["dag_id"], e["src"], e["dst"])
+        if edge_key in seen_edges:
+            raise DatasetError(
+                f"V9: duplicate edge {edge_key} in dag {e['dag_id']}"
+            )
+        seen_edges.add(edge_key)
         if e["src"] not in task_ids.get(e["dag_id"], set()) \
                 or e["dst"] not in task_ids.get(e["dag_id"], set()):
             raise DatasetError(

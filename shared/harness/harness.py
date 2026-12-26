@@ -29,14 +29,17 @@ class MethodAdapter:
 
     name: str
     package: str
-    run: Callable[[float, int, int], Dict[str, float]]
-    # density, rep, seed -> metrics
+    run: Callable[[str, float, int, int], Dict[str, float]]
+    # (scenario, density, rep, seed) -> metrics
 
 
 @dataclass
 class ComparisonReport:
     cells: List[dict] = field(default_factory=list)
     summary: Dict[str, Dict[str, float]] = field(default_factory=dict)
+    by_density: Dict[float, Dict[str, Dict[str, float]]] = field(
+        default_factory=dict
+    )
 
 
 class CompareHarness:
@@ -52,33 +55,61 @@ class CompareHarness:
         self._registry[adapter.name] = adapter
 
     def run_all(self, densities: List[float], reps: int,
+                scenario: str = "default",
                 resume: bool = True) -> ComparisonReport:
-        methods = list(self._registry.keys())
+        """Run every registered method on every (density, rep) cell.
 
-        def run_method(method: str, density: float, rep: int,
-                       seed: int) -> Dict[str, float]:
+        All methods share paired per-cell seeds. Returns per-method summary
+        statistics and per-density breakdowns.
+        """
+        methods = list(self._registry.keys())
+        if not methods:
+            return ComparisonReport()
+
+        def run_method(method: str, scenario: str, density: float,
+                       rep: int, seed: int) -> Dict[str, float]:
             adapter = self._registry[method]
-            return adapter.run(density, rep, seed)
+            return adapter.run(scenario, density, rep, seed)
 
         cells = self.runner.run_cells(methods, densities, reps, run_method,
-                                      resume=resume)
+                                      scenario=scenario, resume=resume)
 
-        # Aggregate summary: mean of each metric per method
+        # Aggregate summary: mean/std of each metric per method (all densities)
         summary: Dict[str, Dict[str, List[float]]] = {}
+        # Per-density aggregation
+        by_density: Dict[float, Dict[str, Dict[str, List[float]]]] = {}
         for c in cells:
             m = summary.setdefault(c.method, {})
+            dmap = by_density.setdefault(c.density, {})
+            dm = dmap.setdefault(c.method, {})
             for k, v in c.metrics.items():
                 m.setdefault(k, []).append(v)
+                dm.setdefault(k, []).append(v)
 
         agg: Dict[str, Dict[str, float]] = {}
         for method, metric_lists in summary.items():
             agg[method] = {}
             for metric, values in metric_lists.items():
-                agg[method][metric] = float(np.mean(values))
-                agg[method][f"{metric}_std"] = float(np.std(values))
+                arr = np.asarray(values, dtype=float)
+                agg[method][metric] = float(arr.mean())
+                agg[method][f"{metric}_std"] = float(arr.std(ddof=1)
+                                                      if arr.size > 1 else 0.0)
+
+        by_density_agg: Dict[float, Dict[str, Dict[str, float]]] = {}
+        for density, method_map in by_density.items():
+            by_density_agg[density] = {}
+            for method, metric_lists in method_map.items():
+                by_density_agg[density][method] = {}
+                for metric, values in metric_lists.items():
+                    arr = np.asarray(values, dtype=float)
+                    by_density_agg[density][method][metric] = float(arr.mean())
+                    by_density_agg[density][method][
+                        f"{metric}_std"] = float(arr.std(ddof=1)
+                                                 if arr.size > 1 else 0.0)
 
         return ComparisonReport(cells=[asdict(c) for c in cells],
-                                summary=agg)
+                                summary=agg,
+                                by_density=by_density_agg)
 
     def to_csv(self, report: ComparisonReport, path: str | Path) -> None:
         path = Path(path)
@@ -88,12 +119,23 @@ class CompareHarness:
             row = {"method": method}
             row.update(metrics)
             rows.append(row)
-        if rows:
-            fields = ["method"] + sorted(k for k in rows[0] if k != "method")
+        if not rows:
+            # Write an empty CSV with just the header
             with open(path, "w", newline="") as fh:
-                writer = csv.DictWriter(fh, fieldnames=fields)
-                writer.writeheader()
-                writer.writerows(rows)
+                fh.write("method\n")
+            return
+        # Union of all metric keys across methods as fieldnames
+        fields = ["method"]
+        seen = set(fields)
+        for row in rows:
+            for k in row:
+                if k not in seen:
+                    fields.append(k)
+                    seen.add(k)
+        with open(path, "w", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
 
 
 __all__ = ["MethodAdapter", "ComparisonReport", "CompareHarness"]
