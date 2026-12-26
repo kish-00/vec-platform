@@ -66,6 +66,41 @@ class CellResult:
     fingerprint: str = ""
 
 
+def _code_fingerprint(root: Path) -> str:
+    """Hash research code (shared/ + packages/*/src) so adapter/algorithm
+    changes invalidate stale checkpoints even when config is unchanged."""
+    cache_key = str(root)
+    if cache_key in _CODE_FP_CACHE:
+        return _CODE_FP_CACHE[cache_key]
+    h = hashlib.sha256()
+    files: List[Path] = []
+    if (root / "shared").is_dir():
+        files.extend(sorted((root / "shared").rglob("*.py")))
+    pkgs: List[Path] = []
+    if (root / "packages").is_dir():
+        pkgs = sorted((root / "packages").glob("*/src"))
+    for pkg in pkgs:
+        if pkg.is_dir():
+            files.extend(sorted(pkg.rglob("*.py")))
+    if (root / "scripts").is_dir():
+        files.extend(sorted((root / "scripts").rglob("*.py")))
+    for f in files:
+        if "__pycache__" in f.parts:
+            continue
+        try:
+            data = f.read_bytes()
+        except OSError:
+            continue
+        h.update(str(f.relative_to(root)).encode())
+        h.update(data)
+    fp = h.hexdigest()[:16]
+    _CODE_FP_CACHE[cache_key] = fp
+    return fp
+
+
+_CODE_FP_CACHE: Dict[str, str] = {}
+
+
 class Runner:
     """Deterministic experiment runner with per-cell checkpoint/resume."""
 
@@ -76,8 +111,10 @@ class Runner:
         self.results_dir = Path(results_dir)
         self.results_dir.mkdir(parents=True, exist_ok=True)
         self.config = dict(config or {})
-        # Fingerprint binds checkpoints to (seed, scenario, config) so a change
-        # in any of these invalidates prior checkpoints instead of reusing them.
+        # Fingerprint binds checkpoints to (seed, scenario, config, code) so a
+        # change in any of these invalidates prior checkpoints instead of
+        # reusing them; adapter/algorithm edits under shared/ or packages/*/src
+        # invalidate stale cells automatically.
         self.fingerprint = self._compute_fingerprint()
 
     # ------------------------------------------------------------------
@@ -100,6 +137,8 @@ class Runner:
         h = hashlib.sha256()
         h.update(str(self.global_seed).encode())
         h.update(json.dumps(self.config, sort_keys=True, default=str).encode())
+        root = Path(__file__).resolve().parents[2]
+        h.update(_code_fingerprint(root).encode())
         return h.hexdigest()[:16]
 
     def cell_fingerprint(self, scenario: str) -> str:
