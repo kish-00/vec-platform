@@ -21,7 +21,7 @@ keywords:
   - reinforcement-learning
 identifiers:
   - type: doi
-    value: "TODO"
+    value: "10.5281/zenodo.TODO  (assign via Zenodo on first tagged release)"
 abstract: >
   Unified research platform consolidating three vehicular edge computing
   artefacts: CP-RBD (many-objective DAG scheduling), SACRA-PF (admission

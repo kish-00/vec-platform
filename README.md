@@ -1,6 +1,9 @@
 # VEC Research Platform
 
-A unified, open research platform for **vehicular edge computing (VEC)** task offloading,
+[![CI](https://github.com/kish-00/vec-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/kish-00/vec-platform/actions)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
+A unified, private research platform for **vehicular edge computing (VEC)** task offloading,
 DAG scheduling, and admission control with statistical guarantees.
 
 It consolidates three research artefacts into one codebase:
@@ -19,64 +22,74 @@ Shared infrastructure:
 
 ## Status
 
-**Private development.** Not yet published. All three packages are working and verified:
+**Private development.** All three packages are working and verified:
 
-- `cp-rbd`: smoke test (4.7s) + full sweep V∈{50,100,200,489}, R=10 (349.6s); CP-RBD lowest energy (1206.9 J) and delay (147.5 s) at V=489
-- `sacra-pf`: 1,950-cell suites re-run; pooled coverage 0.9801–0.9854 (≥ 0.975)
-- `vfc-offloading-rl`: 3 Gymnasium scenarios, RL vs greedy/conventional
+| Package | Verification | Result |
+|---|---|---|
+| `cp-rbd` | Smoke test + full sweep V∈{50,100,200,489}, R=10 | PASS (~4.7s smoke; ~349.6s full). CP-RBD lowest energy (1206.9 J) and delay (147.5 s) at V=489 |
+| `sacra-pf` | pytest suite | PASS (1,950-cell suites; pooled coverage 0.9801–0.9854 ≥ 0.975) |
+| `vfc-offloading-rl` | Import test | Known constraint: full RL stack needs Python 3.10/3.11 (torch/stable-baselines3 have no 3.14 wheels) |
 
 ## Quick start
 
 ```bash
-# 1. Create environment
+# 1. Clone and enter
+git clone https://github.com/kish-00/vec-platform.git
+cd vec-platform
+
+# 2. Create environment (CP-RBD + SACRA-PF run on Python 3.14+)
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r packages/cp-rbd/requirements.txt
+pip install -r requirements.txt
 
-# 2. Run CP-RBD smoke test
+# 3. CP-RBD smoke test (~5 s)
 cd packages/cp-rbd/src
-python3 run_with_real_data.py --smoke
+python run_with_real_data.py --smoke
 
-# 3. Run SACRA-PF experiments
+# 4. SACRA-PF experiments
 cd ../../sacra-pf/src
-python3 scripts/run_experiments.py --help
+python scripts/run_experiments.py --help
 
-# 4. Run VFC environments (Python 3.10/3.11 for torch stack;
-#    Python 3.14 needs a stubbed stable_baselines3 import)
+# 5. VFC environments (Python 3.10/3.11 for the torch/RL stack)
 cd ../../vfc-offloading-rl/src
-python3 vfcenv.py
+python vfcenv.py
 ```
 
-> **Python version note:** CP-RBD and SACRA-PF run on Python 3.14.
-> VFC-Offloading-RL's full RL stack (torch, stable-baselines3) requires
-> Python 3.10/3.11 — no 3.14 wheels exist yet. Core VFC env logic can be
-> exercised without torch by stubbing the `stable_baselines3` import.
+## Continuous integration
+
+GitHub Actions runs on every push/PR to `main`:
+- CP-RBD smoke test (`packages/cp-rbd/src/run_with_real_data.py --smoke`)
+- SACRA-PF test suite (`packages/sacra-pf/tests/`)
+
+VFC-Offloading-RL is exercised informally (its RL stack needs Python 3.10/3.11).
 
 ## Repository layout
 
 ```
 vec-platform/
-├── LICENSE                  Apache 2.0
+├── LICENSE                  Apache License 2.0
 ├── README.md                this file
-├── CITATION.cff             citation metadata
+├── CITATION.cff             citation metadata (DOI assigned on first release)
 ├── requirements.txt         shared Python dependencies
+├── requirements-vfc.txt     VFC RL stack (Python 3.10/3.11)
 ├── .gitignore
+├── .github/workflows/ci.yml GitHub Actions smoke test + SACRA-PF suite
 ├── packages/                three research artefacts
-│   ├── cp-rbd/              CP-RBD DAG scheduler
-│   ├── sacra-pf/            SACRA-PF admission control
+│   ├── cp-rbd/              CP-RBD DAG scheduler (+ docs: audit, conformance, figure guide)
+│   ├── sacra-pf/            SACRA-PF admission control (+ tests/)
 │   └── vfc-offloading-rl/   VFC offloading RL envs
 ├── shared/                  cross-cutting infrastructure
-│   ├── schema/              common dataset schema (V1–V11)
-│   ├── runner/              common experiment runner
-│   ├── harness/             unified comparison harness
+│   ├── schema/              V1–V11 dataset contract
+│   ├── runner/              experiment runner scaffold
+│   ├── harness/             unified comparison harness scaffold
 │   └── metrics/             shared metric definitions
 ├── docs/                    architecture, API, reproducibility, references
-│   ├── architecture/
-│   ├── api/
-│   ├── reproducibility/
-│   └── references/          research papers (PDFs)
-├── scripts/                 top-level orchestration
-└── results/                 shared experiment outputs
+│   ├── architecture/ARCHITECTURE.md
+│   ├── api/API.md
+│   ├── reproducibility/REPRODUCIBILITY.md
+│   └── references/          research papers (PDFs) + REFERENCES.md
+├── scripts/                 top-level orchestration (smoke_test.sh)
+└── .archives/               preserved legacy Git histories (not tracked, local only)
 ```
 
 ## License
@@ -85,4 +98,14 @@ Apache License 2.0. See `LICENSE`.
 
 ## Citation
 
-See `CITATION.cff`.
+See `CITATION.cff`. The DOI will be assigned via Zenodo on the first tagged release; cite the repository URL until then:
+
+```
+@software{vec-platform-2026,
+  author       = {Kishore V},
+  title        = {VEC Research Platform},
+  year         = 2026,
+  version      = {1.0.0},
+  url          = {https://github.com/kish-00/vec-platform}
+}
+```
