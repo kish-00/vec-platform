@@ -208,10 +208,16 @@ def run_cprbd_cell(algo: str, V: int, rep: int, seed: int,
 # ---------------------------------------------------------------------------
 # Offline policy evaluation on identical records
 # ---------------------------------------------------------------------------
-def _executed(rec: dict, admitted: bool, algo_sol_t_real: float) -> Tuple[float, float]:
-    """Return (executed realised makespan, executed energy) for one DAG."""
+def _executed(rec: dict, admitted: bool) -> Tuple[float, float]:
+    """Return (executed realised makespan, executed energy) for one DAG.
+
+    Costs are like-for-like realised quantities on both branches: the
+    conformal record's ``t_real``/``e_real`` when admitted, and the recorded
+    local-fallback values when rejected (the DAG runs locally). The predicted
+    ``mk_local``/``energy_local`` are deliberately not used here.
+    """
     if admitted:
-        return algo_sol_t_real, rec["energy_algo"]
+        return float(rec["t_real"]), float(rec["e_real"])
     return float(rec["mk_local"]), float(rec["energy_local"])
 
 
@@ -286,7 +292,7 @@ def evaluate_policies(cell: Dict[str, object], alpha: float = 0.05,
     for pol, fl in flags.items():
         ds, es = [], []
         for rec, r, a in zip(test, test_records, fl):
-            t_exec, e_exec = _executed(rec, a, r.t_real)
+            t_exec, e_exec = _executed(rec, a)
             ds.append(t_exec)
             es.append(e_exec)
         out[pol]["j_d_mean"] = float(np.mean(ds)) if ds else float("nan")
