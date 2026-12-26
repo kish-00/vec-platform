@@ -52,6 +52,7 @@ packages/*/.git/
 *.npy
 packages/*/results/raw/*sweep*.csv
 packages/*/results/raw/smoke_*.csv
+/results/
 
 # Personal images (not research references) — references are PDF/PNG only
 *.jpeg
