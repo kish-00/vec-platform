@@ -35,3 +35,13 @@ jobs:
         run: |
           pip install pytest
           python -m pytest tests/ -q
+
+      - name: Run deadline-risk smoke (Option A conformal bridge)
+        run: |
+          python packages/deadline-risk/src/run_smoke.py \
+            --densities 50 --reps 1 --out /tmp/deadline_risk_smoke.csv
+
+      - name: Run cross-package smoke (harness + adapters)
+        run: |
+          python scripts/cross_package_smoke.py \
+            --densities 30 --reps 1 --out /tmp/cross_package_smoke
