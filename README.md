@@ -89,6 +89,7 @@ vec-platform/
 │   ├── architecture/ARCHITECTURE.md
 │   ├── api/API.md
 │   ├── reproducibility/REPRODUCIBILITY.md
+│   ├── option-a/OPTIONA.md  certified deadline-risk conformal layer findings
 │   └── references/          research papers (PDFs) + REFERENCES.md
 ├── scripts/                 top-level orchestration (smoke_test.sh)
 └── .archives/               preserved legacy Git histories (not tracked, local only)
