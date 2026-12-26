@@ -1,0 +1,893 @@
+===== PAGE 1 =====
+A Scenario-Adaptive Predictive
+Many-Objective DAG Resource Optimization
+Framework for Energy-Efficient Autonomous
+Vehicular Networks
+February 2026
+1
+===== PAGE 2 =====
+Contents
+1 Introduction 3
+2 Related Work 5
+3 System Model 5
+3.1 Network Architecture . . . . . . . . . . . . . . . . . . . . . . . 6
+3.2 Application and Task Model . . . . . . . . . . . . . . . . . . . 6
+3.3 Execution Variable . . . . . . . . . . . . . . . . . . . . . . . . 7
+3.4 Communication Model (Uplink) . . . . . . . . . . . . . . . . . 7
+3.5 Computation Model . . . . . . . . . . . . . . . . . . . . . . . 8
+3.6 Subtask Service Time . . . . . . . . . . . . . . . . . . . . . . . 8
+3.7 Timing Model for DAG-Based Applications . . . . . . . . . . 9
+4 Problem Formulation 10
+4.1 Decision Variables . . . . . . . . . . . . . . . . . . . . . . . . . 10
+4.2 Objective Functions . . . . . . . . . . . . . . . . . . . . . . . . 10
+4.3 Constraints . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+5 Proposed Solution Methodology 16
+5.1 Structural Properties of the Problem . . . . . . . . . . . . . . 17
+5.2 Mobility-Aware Reliability Modeling . . . . . . . . . . . . . . 17
+5.3 Critical-Path Guided Decomposition . . . . . . . . . . . . . . 18
+5.4 Pareto Optimization Strategy . . . . . . . . . . . . . . . . . . 19
+5.5 Algorithm Description . . . . . . . . . . . . . . . . . . . . . . 20
+5.6 Computational Complexity . . . . . . . . . . . . . . . . . . . . 20
+2
+===== PAGE 3 =====
+1 Introduction
+Autonomous vehicular networks (A VNs) are rapidly evolving toward
+computation-intensive, latency-critical, and reliability-sensitive operation
+regimes driven by advanced perception, sensor fusion, and cooperative decision-
+making applications. These applications impose stringent requirements on
+real-time processing, energy efficiency, and execution reliability under highly
+dynamic mobility and wireless channel conditions. Mobile Edge Computing
+(MEC) has emerged as a promising paradigm to augment onboard compu-
+tational capabilities by enabling offloading of demanding workloads to edge
+servers deployed at roadside infrastructure. However, efficient resource or-
+chestration in MEC-enabled A VNs remains fundamentally challenging due to
+the tight coupling between computation scheduling, wireless communication,
+vehicular mobility, and application-level task dependencies.
+Existing task offloading frameworks largely assume independent or loosely
+coupled computational jobs, neglecting the structured workflow dependen-
+cies inherent in autonomous driving pipelines. In practice, vehicular ap-
+plications such as perception fusion planning are naturally represented as
+Directed Acyclic Graphs (DAGs), where subtasks exhibit strict precedence
+constraints. Ignoring these dependencies leads to suboptimal scheduling de-
+cisions and inaccurate latency modeling. Moreover, most prior approaches
+optimize either energy consumption or delay in isolation, without system-
+atically capturing the multi-dimensional trade-offs among energy efficiency,
+workflow completion time, edge-server load balancing, and execution relia-
+bility under stochastic channel conditions.
+To address these limitations, this work develops a predictive cross-layer re-
+source orchestration framework for MEC-enabled A VNs in which computation-
+intensive vehicular applications are explicitly modeled as DAG workloads.
+The proposed architecture jointly optimizes subtask placement (local versus
+edge execution), CPU frequency allocation, transmission power control, and
+bandwidth distribution within a unified mathematical formulation. By in-
+corporating predictive estimation of channel quality and workload evolution,
+the framework enables proactive resource allocation under mobility-induced
+uncertainty rather than purely reactive scheduling.
+The orchestration problem is formulated as a many-objective mixed-
+integer nonlinear program (MINLP) that simultaneously minimizes total
+system energy consumption, aggregate DAG completion delay, load imbal-
+ance across MEC servers, and reliability risk associated with deadline vio-
+3
+===== PAGE 4 =====
+lations and communication instability. This formulation explicitly captures
+the intrinsic cross-layer interaction between computation and communica-
+tion, while preserving workflow-level temporal dependencies imposed by the
+DAG structure. The resulting Pareto-optimal solution set characterizes the
+fundamental trade-offs among energy efficiency, latency performance, scala-
+bility, and robustness in dynamic vehicular environments.
+The main contributions of this work are summarized as follows:
+A DAG-aware workload modeling framework that accurately captures
+inter-subtask dependencies and workflow-level latency propagation in
+autonomous vehicular applications.
+A predictive cross-layer resource allocation architecture integrating com-
+munication, computation, and mobility dynamics within a unified op-
+timization model.
+A many-objective MINLP formulation that jointly optimizes energy
+consumption, delay, load balancing, and reliability risk in MEC-enabled
+A VNs.
+A scalable modeling structure suitable for dense vehicular scenarios and
+heterogeneous application demands.
+Overall, the proposed model advances the state of the art by integrating
+DAG-aware workload modeling, predictive delay-aware optimization, cross-
+layer energy control, and reliability-constrained scheduling into a coherent
+many-objective framework suitable for scalable and delay-sensitive autonomous
+vehicular systems.
+The remainder of this paper is organized as follows. Section 3 presents
+the system model, including network architecture, communication and com-
+putation models, and DAG-based timing formulation. Section 3 formulates
+the many-objective cross-layer resource orchestration problem. Structural
+properties of the model are subsequently discussed, followed by concluding
+remarks.
+4
+===== PAGE 5 =====
+2 Related Work
+3 System Model
+We consider a Mobile Edge Computing (MEC)-enabled autonomous vehic-
+ular network (A VN) consisting of a set of vehiclesVand a set of roadside
+units (RSUs) equipped with MEC servers, denoted byR. Vehicles execute
+computation-intensive applications that can be processed either locally or
+offloaded to nearby MEC servers via vehicle-to-infrastructure (V2I) links.
+The system jointly optimizes:
+Subtask offloading decisions,
+CPU resource allocation at vehicles and MEC servers,
+Transmission power control,
+Bandwidth allocation over V2I links.
+Wireless links experience time-varying channel conditions due to vehicular
+mobility. Leth v,s(t) denote the channel power gain between vehiclevand
+MEC serversat timet. Resource allocation decisions are made over discrete
+scheduling intervals while accounting for channel dynamics.
+The system captures the coupling between:
+1) Physical-Layer Communication
+Transmission rate and energy consumption depend on bandwidth allocation,
+transmit power, and instantaneous channel quality.
+2) Application-Layer Computation Scheduling
+Execution delay depends on task placement decisions and allocated CPU
+resources at vehicles and MEC servers.
+Since offloading activates wireless transmission resources, communication
+and computation decisions are inherently coupled.
+5
+===== PAGE 6 =====
+3.1 Network Architecture
+The network consists of a set of autonomous vehicles
+V={1,2, . . . , V}
+and a set of MEC-enabled Roadside Units (RSUs)
+R={1,2, . . . , R}.
+Each vehicle is equipped with onboard computation capability and wire-
+less communication interfaces supporting Vehicle-to-Infrastructure (V2I) con-
+nectivity with nearby RSUs. The system adopts a two-tier VehicleEdge ar-
+chitecture, where computation is performed either locally at the vehicle or
+offloaded to MEC servers deployed at RSUs. Define the execution-node set
+SR  {0},(1)
+wheres= 0 denotes local (onboard) execution ands Rdenotes execution
+at MEC servers.
+3.2 Application and Task Model
+Each vehicle generates computation-intensive applications modeled as Di-
+rected Acyclic Graphs (DAGs). For vehiclevand applicationk, the workload
+is represented as
+Gv,k = (Nv,k,L v,k),
+whereN v,k denotes the set of subtasks andL v,k denotes precedence relation-
+ships among subtasks.
+The DAG structure captures workflow-level interdependencies typical of
+autonomous driving pipelines (e.g., perceptionfusionplanning). A subtask
+cannot start execution until all its predecessor subtasks have completed.
+For each subtaski Nv,k, letC v,k,i denote the required CPU cycles for ex-
+ecution, andD v,k,i denote the input data size that must be transmitted if the
+task is offloaded. Consequently, execution and offloading decisions influence
+not only individual task delay but also the overall application completion
+time.
+6
+===== PAGE 7 =====
+3.3 Execution Variable
+For each subtask (v, k, i) and execution nodes S, define the binary place-
+ment variable
+xv,k,i,s  {0,1},v, k, i,s S,(2)
+wherex v,k,i,s = 1 indicates that subtaskiof applicationkgenerated by vehicle
+vis executed at nodes. A unique and implementable execution mapping is
+ensured by X
+sS
+xv,k,i,s = 1,v, k, i.(3)
+3.4 Communication Model (Uplink)
+Each subtask can be executed either locally at the vehicle or offloaded to a
+MEC server. If processed locally, only onboard computation delay is incurred.
+If offloaded, execution consists of: (i) uplink transmission over the V2I link
+and (ii) edge-side computation at the selected MEC server.
+When offloading to MEC servers R, vehiclevtransmits with band-
+width allocationB v,s and transmit powerP v,s. Due to spectrum reuse among
+vehicles, uplink transmission is affected by inter-vehicle interference. Ac-
+cordingly, the achievable uplink rate is modeled using the Shannon capacity
+expression as
+Rv,s =B v,s log2
+
+1 + Pv,shv,s
+Iv,s +N 0
+
+,v V, s R,(4)
+whereh v,s denotes the channel power gain between vehiclevand MEC
+servers,I v,s represents the aggregate uplink interference generated by other
+vehicles simultaneously transmitting on the same spectrum, andN 0 denotes
+the additive white Gaussian noise power.
+Accordingly, the uplink transmission delay for subtaskiof application
+(v, k) is given by
+T tx
+v,k,i,s = Dv,k,i
+Rv,s
+,v, k, i, s R,(5)
+whereD v,k,i denotes the input data size of the subtask.
+This formulation explicitly captures the cross-layer coupling between wire-
+less resource allocation (bandwidth and power), channel conditions, interfer-
+ence dynamics, and computation offloading decisions. Consequently, commu-
+7
+===== PAGE 8 =====
+nication delay and transmission energy are jointly determined by physical-
+layer parameters and higher-layer scheduling decisions.
+3.5 Computation Model
+Letf v,k,i,s denote the CPU frequency allocated to subtask (v, k, i) at nodes.
+The computation time is
+T cmp
+v,k,i,s = Cv,k,i
+fv,k,i,s
+,v, k, i,s S.(6)
+The dynamic power-based computation energy is modeled as
+Ecmp
+v,k,i,s = s f 2
+v,k,i,s Cv,k,i,v, k, i,s S,(7)
+where s is the effective switched-capacitance coefficient of nodes.
+3.6 Subtask Service Time
+The end-to-end service time of subtask (v, k, i) depends on its execution
+location. If executed locally (s= 0), the service time equals the local com-
+putation time. If offloaded to MEC servers R, the service time consists
+of uplink transmission time and edge computation time. Accordingly,
+Tv,k,i =x v,k,i,0
+Cv,k,i
+fv,k,i,0
++
+X
+sR
+xv,k,i,s
+ Dv,k,i
+Rv,s
++ Cv,k,i
+fv,k,i,s
+
+,(8)
+wherex v,k,i,s are binary placement variables,C v,k,i denotes required CPU
+cycles,D v,k,i denotes input data size,f v,k,i,s denotes allocated computation
+resource, andR v,s is the achievable uplink rate defined previously.
+If subtask (v, k, i) is offloaded to MEC servers, the uplink transmission
+energy consumption is
+Etx
+v,k,i,s =P v,s
+Dv,k,i
+Rv,s
+,v, k, i,s R.(9)
+This formulation explicitly captures the cross-layer coupling between ex-
+ecution placement, communication, and computation resources.
+8
+===== PAGE 9 =====
+3.7 Timing Model for DAG-Based Applications
+LetS v,k,i andF v,k,i denote the start time and finish time of subtaski N v,k
+of applicationkgenerated by vehiclev, respectively.
+1) Service Time
+Each subtask can be executed either locally (s= 0) or offloaded to a MEC
+servers R. The binary variables satisfy
+xv,k,i,0 +
+X
+sR
+xv,k,i,s = 1, x v,k,i,s  {0,1}.(10)
+2) Subtask Timing
+The finish time of each subtask is defined as
+Fv,k,i =S v,k,i +T v,k,i,v, k, i.(11)
+3) DAG Precedence Constraints
+For each dependency edge (i, j) Lv,k, temporal feasibility is enforced by
+Sv,k,j F v,k,i,(i, j) L v,k.(12)
+This guarantees strict preservation of DAG data dependencies under any
+placement and resource allocation decision.
+4) Application Completion Time
+The completion time of application (v, k) is
+T DAG
+v,k = max
+iNv,k
+Fv,k,i.(13)
+An application is considered completed when its latest finishing subtask
+terminates. Hence, execution placement and cross-layer resource alloca-
+tion decisions affect workflow-level latency through service-time propagation
+along DAG dependencies.
+9
+===== PAGE 10 =====
+4 Problem Formulation
+Based on the system model, the cross-layer resource orchestration task is
+formulated as a many-objective mixed-integer nonlinear program (MINLP).
+4.1 Decision Variables
+The optimization variables are:
+Binary placement:
+xv,k,i,s  {0,1},v, k, i, s S.
+CPU allocation:
+fv,k,i,s 0,v, k, i, s S.
+Transmission power:
+0P v,s P max
+v ,v, s R.
+Bandwidth allocation:
+Bv,s 0,v, s R.
+4.2 Objective Functions
+The objective is to jointly determine execution and communication and com-
+putation resource allocation decisions that optimize system-level performance
+under mobility, capacity, and feasibility constraints.
+Letx={x v,k,i,s}denote the binary variables andf,P,Bdenote the
+continuous resource allocation variables. Let the objective vector be defined
+as
+min
+x,f,P,B
+J= (J E, JD, JB, JR),(14)
+where:
+J E denotes total system energy consumption, including both computa-
+tion and communication energy,
+10
+===== PAGE 11 =====
+J D denotes aggregate DAG completion delay across all vehicles,
+J B denotes load imbalance across MEC,
+J R denotes reliability risk associated with delay violations or commu-
+nication instability.
+The four objectives are inherently conflicting: reducing delay typically
+requires higher transmission power and CPU frequency, increasing energy
+consumption; aggressive load balancing may introduce additional communi-
+cation delay; and stringent reliability requirements may require resource over-
+provisioning. Therefore, the solution is characterized by a Pareto-optimal set
+rather than a single scalar optimum.
+1) Energy Consumption ModelEnergy efficiency is a key requirement
+in MEC-enabled autonomous vehicular networks (A VNs), since vehicles op-
+erate under limited battery budgets while supporting computation-intensive
+and latency-critical applications. In this work, energy consumption is mod-
+eled at thesubtask leveland explicitly coupled with execution placement and
+cross-layer resource allocation decisions.
+(Subtask Energy Consumption)
+The energy consumption of subtask (v, k, i) consists of computation
+energy and, when offloaded, uplink transmission energy.
+(Computation Energy)
+For a subtask executed at nodes S, the dynamic computation energy
+is modeled by the standard CMOS switching model:
+Ecmp
+v,k,i,s = sf 2
+v,k,i,sCv,k,i,v, k, i, s S,(15)
+where s denotes the effective switched capacitance coefficient of node
+s,f v,k,i,s is the allocated CPU frequency, andC v,k,i is the required CPU
+cycles.
+11
+===== PAGE 12 =====
+(Transmission Energy)
+If the subtask is offloaded to MEC servers R, the corresponding
+uplink transmission energy is
+Etx
+v,k,i,s =P v,s T tx
+v,k,i,s =P v,s
+Dv,k,i
+Rv,s
+,v, k, i, s R,(16)
+whereP v,s is the transmit power,D v,k,i is the input data size, andR v,s
+is the achievable uplink rate defined previously in the communication
+model.
+For local execution (s= 0),E tx
+v,k,i,0 = 0.
+(Idle Energy).
+Idle energy is omitted because it contributes a constant offset under a
+fixed observation window and does not affect the optimal placement or
+resource allocation decisions. If required, it can be added as a constant
+term without altering the Pareto structure.
+Total System Energy Objective
+The total system energy consumption is defined as
+JE =
+X
+vV
+X
+kKv
+X
+iNv,k
+X
+sS
+xv,k,i,s
+ 
+Ecmp
+v,k,i,s +E tx
+v,k,i,s
+
+,(17)
+where:
+Vdenotes the set of vehicles, indexed byv.
+K v represents the set of applications (DAGs) generated by
+vehiclev, indexed byk.
+N v,k is the set of subtasks (DAG nodes) of applicationkfrom
+vehiclev, indexed byi.
+Sdenotes the set of available computation servers (including
+local vehicle processors and MEC servers), indexed bys.
+x v,k,i,s  {0,1}is a binary decision variable indicating whether
+subtaskiis executed at servers.
+12
+===== PAGE 13 =====
+E cmp
+v,k,i,s denotes the computation energy consumed when exe-
+cuting subtaskiat servers.
+E tx
+v,k,i,s represents the transmission energy required to offload
+subtaskifrom vehiclevto servers.
+2) Latency and DAG Timing ModelLatency is a fundamen-
+tal performance metric in autonomous vehicular networks (A VNs),
+as it directly impacts real-time perception, planning, and control.
+Unlike conventional flat task models, latency in this framework is
+defined at thesubtask leveland propagated through the Directed
+Acyclic Graph (DAG) structure of each application, thereby cap-
+turing both workflow dependencies and cross-layer communication
+computation interactions.
+Latency and DAG Timing Model
+The subtask service timeT v,k,i is defined in Section 2.6 and
+captures both local computation and MEC offloading delay
+under cross-layer resource allocation decisions.
+Based on this service-time model, the start and finish times of
+subtasks follow the DAG precedence relations defined in Sec-
+tion 2.7. Accordingly, the application completion timeT DAG
+v,k
+is obtained through workflow-level dependency propagation
+across the DAG structure.
+This formulation ensures that latency evaluation remains fully
+consistent with the system-level service-time model while pre-
+serving the temporal dependencies imposed by the DAG struc-
+ture.
+3) MEC Load ImbalanceTo prevent computational resource
+saturation at individual MEC servers, load imbalance is modeled
+through the variance of server utilization levels:
+JB =
+X
+sR
+ 
+Us   U
+2
+,(18)
+where the utilization of MEC serversis defined as
+13
+===== PAGE 14 =====
+Us =
+P
+vV
+P
+kKv
+P
+iNv,k
+xv,k,i,s fv,k,i,s
+F max
+s
+,(19)
+and
+ U= 1
+|R|
+X
+sR
+Us (20)
+denotes the average utilization across all MEC servers.
+The metricJ B quantifies the dispersion of computational load
+among MEC servers. A larger value indicates uneven workload
+distribution, whereas minimizingJ B promotes balanced resource
+utilization, prevents localized overload, and enhances system scal-
+ability under dynamic vehicular demand.
+4) Reliability RiskIn highly dynamic vehicular environments,
+wireless channel gains, link availability, and queueing delays ex-
+hibit stochastic variations due to mobility, fading, and traffic fluc-
+tuations. As a result, the application-level completion timeT DAG
+v,k
+becomes a random variable.
+To quantify execution robustness, reliability is modeled as the
+aggregate deadline violation probability across all vehicular appli-
+cations:
+JR =
+X
+vV
+X
+kKv
+Pr
+ 
+T DAG
+v,k > Tmax
+v,k
+
+,(21)
+whereT max
+v,k denotes the maximum tolerable completion time (dead-
+line) for applicationkgenerated by vehiclev.
+The probability is taken with respect to stochastic channel gains,
+mobility-induced link variations, and queueing uncertainty at MEC
+servers. Hence,J R measures the expected risk of deadline viola-
+tions under time-varying communication and computation condi-
+tions.
+A larger value ofJ R indicates a higher likelihood of service dis-
+ruption. Therefore, minimizingJ R enhances system robustness
+14
+===== PAGE 15 =====
+by reducing deadline violation risk in dynamic vehicular environ-
+ments.
+Deadline violation probability implicitly captures mobility-induced
+handover failures, resource exhaustion, and communication insta-
+bility, variations in the application completion time and commu-
+nication conditions.
+4.3 Constraints
+(C1) Exclusive Assignment
+X
+sS
+xv,k,i,s = 1,v V, k K v, i Nv,k.(22)
+Constraint (C1) ensures a unique execution mapping for each sub-
+task, which establishes the combinatorial placement structure of
+the problem.
+(C2) DAG Precedence Feasibility
+Sv,k,j F v,k,i,v V, k K v,(i, j) Lv,k.(23)
+Constraint (C2) preserves the precedence relations of each DAG: a
+successor subtask cannot start until all required predecessors fin-
+ish. SinceF v,k,i depends on offloading and resource allocation, this
+constraint propagates cross-layer decisions through the workflow
+timing.
+(C3) MEC Computational Capacity
+X
+vV
+X
+kKv
+X
+iNv,k
+xv,k,i,sfv,k,i,s F max
+s ,s R.(24)
+Constraint (C3) limits the total CPU frequency allocated to sub-
+tasks assigned to MEC serversby its maximum capabilityF max
+s ,
+thereby preventing oversubscription and ensuring feasible edge
+computation.
+15
+===== PAGE 16 =====
+(C4) Spectrum Budget
+X
+vV
+Bv,s B max
+s ,s R.(25)
+Constraint (C4) enforces the finite bandwidth available at each
+RSU/MEC access point, ensuring that the sum of allocated uplink
+bandwidths does not exceed the spectrum budget.
+(C5) Transmit Power Bounds
+0P v,s P max
+v ,v V, s R.(26)
+Constraint (C5) captures physical and regulatory limits on up-
+link transmission power, ensuring implementable communication
+control and preventing infeasible power amplification.
+(C6) Connectivity Feasibility
+xv,k,i,s a v,s,v V, k K v, i Nv,k, s R.(27)
+Constraint (C6) ensures that offloading to MEC serversis allowed
+only if vehiclevis within coverage / has an active V2I association,
+represented bya v,s  {0,1}.
+(C7) Binary Placement Domain
+xv,k,i,s  {0,1},v V, k K v, i Nv,k, s S.(28)
+Constraint (C7) enforces the discrete nature of offloading/placement
+decisions, whichtogether with nonlinear rate expressionsmakes
+the overall formulation a many-objective MINLP.
+5 Proposed Solution Methodology
+This section presents the proposed framework for solving the many
+objective mixed integer nonlinear program (MINLP) formulated
+in Section 4.
+Rather than treating the offloading problem as a generic MINLP,
+the proposed methodology exploits two intrinsic structural prop-
+erties of MEC-enabled DAG applications:
+16
+===== PAGE 17 =====
+Critical-path dominance:The application makespan is
+governed primarily by a small subset of subtasks lying on
+the DAG critical path.
+Mobility-induced uncertainty:Stochastic channel fluctu-
+ations and dynamic connectivity introduce deadline violation
+risk that must be explicitly controlled.
+By integrating workflow awareness and reliability control into a
+hierarchical decomposition framework, CP-RBD achieves scalable
+and robust many-objective optimization.
+5.1 Structural Properties of the Problem
+The optimization problem is challenging due to:
+1. Binary placement variablesx v,k,i,s,
+2. Nonconvex Shannon-rate coupling of (P v,s, Bv,s),
+3. DAG precedence propagation of delay across dependent sub-
+tasks,
+4. Stochastic variability in channel gains and connectivity.
+The combinatorial placement space grows exponentially with|S|T ,
+whereTis the total number of subtasks, confirming NP-hardness.
+Therefore, exact global optimization is computationally infeasible
+for dense vehicular networks.
+5.2 Mobility-Aware Reliability Modeling
+Vehicular mobility induces stochastic variations in channel gains
+hv,s(t) and connectivity indicatorsa v,s. Consequently, the appli-
+cation completion timeT DAG
+v,k becomes a random variable.
+Instead of directly optimizing the violation probability
+Pr
+ 
+T DAG
+v,k > Tmax
+v,k
+
+,
+which requires expensive nested probability evaluation, we approx-
+imate the chance constraint
+Pr
+ 
+T DAG
+v,k T max
+v,k
+
+1 v,k
+17
+===== PAGE 18 =====
+using a tractable meanvariance safety bound:
+v,k + v,kv,k T max
+v,k ,(29)
+where
+v,k =E[T DAG
+v,k ],  v,k =
+q
+Var(TDAG
+v,k ).
+The statistics (v,k, v,k) are estimated usingSshort-horizon chan-
+nel realizations. The safety factor v,k controls reliability conser-
+vativeness, enabling tunable robustness.
+This transformation converts the stochastic reliability objective
+into a deterministic constraint while preserving probabilistic per-
+formance guarantees.
+5.3 Critical-Path Guided Decomposition
+For each application (v, k), we compute a critical-path setC v,k 
+Nv,k defined as the subtasks forming the longest path (in terms of
+service time) within the DAG.
+Since
+T DAG
+v,k = max
+iNv,k
+Fv,k,i,
+is dominated by this path, modifying placement decisions for sub-
+tasks outsideC v,k rarely reduces the makespan.
+Therefore, CP-RBD restricts discrete placement updates primarily
+to critical-path subtasks, significantly reducing the effective search
+space.
+The overall optimization is decomposed into two coordinated lev-
+els:
+Discrete Placement Update:Optimizex v,k,i,s fori Cv,k
+under constraints (C1), (C6), and (C7).
+Continuous Resource Update:For fixed placement, opti-
+mize (f,P,B) under constraints (C3)(C5) to improve energy,
+delay, and load balance while satisfying (29).
+This hierarchical structure preserves cross-layer coupling while
+maintaining scalability.
+18
+===== PAGE 19 =====
+5.4 Pareto Optimization Strategy
+To generate Pareto-optimal trade-offs among (J E, JD, JB, JR), we
+adopt an-constraint approach. Specifically, we minimize work-
+flow delay while bounding energy and load imbalance:
+min
+x,f,P,B
+JD
+s.t.J E  E,
+JB  B,
+v,k + v,kv,k T max
+v,k ,v, k,
+Constraints (C1)(C7).
+(30)
+By sweeping (E, B) across feasible ranges, a set of non-dominated
+solutions is generated, approximating the Pareto frontier.
+19
+===== PAGE 20 =====
+Algorithm 1Critical-Path and Risk-Bounded Decomposition (CP-RBD)
+1:Initialize feasible placement satisfying (C1), (C6), (C7)
+2:fort= 1 toT max do
+3:Optimize continuous variables (f, P, B)
+4:Compute service times and DAG makespans
+5:Estimate ( v,k, v,k) usingSsamples
+6:Enforce reliability bound (29)
+7:Identify critical-path setsC v,k
+8:Update placement fori C v,k if improvement achieved
+9:end for
+10:Output non-dominated solution set
+5.5 Algorithm Description
+5.6 Computational Complexity
+Let:
+Tdenote the total number of subtasks across all vehicles,
+T c denote the number of critical-path subtasks (T c T),
+|S|denote the number of execution nodes (local + MEC),
+|R|denote the number of MEC servers,
+Sdenote the number of channel samples used for reliability
+estimation,
+T max denote the number of outer iterations.
+At each outer iteration, the algorithm performs two coordinated
+updates.
+1) Discrete Placement Update:Since only critical-path sub-
+tasks are explored, the number of candidate reassignments is up-
+per bounded by
+O(Tc|S|).
+This represents a substantial reduction compared to exploring all
+Tsubtasks.
+2) Continuous Resource Allocation:For a fixed placement,
+optimizing CPU frequencies, transmit power, and bandwidth re-
+quires evaluating resource allocations across subtasks and MEC
+20
+===== PAGE 21 =====
+servers, yielding complexity
+O(T|R|).
+3) Reliability Estimation:The meanvariance statistics of the
+application makespan are estimated usingSsampled channel re-
+alizations, introducing an additional
+O(S)
+computational cost per iteration.
+Combining these components, the overall worst-case complexity is
+O(Tmax (Tc|S|+T|R|+S)).
+The proposed method is therefore polynomial in the problem size.
+In contrast, exhaustive placement search exhibits exponential com-
+plexityO(|S| T ), which becomes intractable even for moderateT.
+The critical-path restriction is the key mechanism enabling scal-
+ability: by limiting discrete exploration to the delay-dominant
+subsetT c, the effective search space is drastically reduced while
+preserving workflow-level optimality. This structural exploitation
+makes the proposed CP-RBD framework suitable for dense vehic-
+ular scenarios with large-scale DAG workloads.
+References
+[1] A. Author et al., Dependent task scheduling using multi-
+objective reinforcement learning,IEEE Trans. Vehicular
+Technology, 2023.
+[2] B. Author et al., Mobility-aware microservice placement in
+vehicular edge computing,IEEE Internet of Things Journal,
+2023.
+[3] C. Author et al., Collaborative task offloading with task
+triage in vehicular networks,IEEE Transactions on Mobile
+Computing, 2024.
+21
+===== PAGE 22 =====
+[4] D. Author et al., Multi-objective resource allocation in ve-
+hicular cloud computing,IEEE Transactions on Vehicular
+Technology, 2024.
+[5] E. Author et al., Delay and cost-aware computation offload-
+ing for vehicular edge computing,IEEE Access, 2023.
+[6] F. Author et al., Multi-agent reinforcement learning for joint
+resource allocation in vehicular networks,IEEE Transac-
+tions on Intelligent Transportation Systems, 2024.
+[7] G. Author et al., Queue stability based resource optimiza-
+tion in V2X communication networks,IEEE Communica-
+tions Letters, 2023.
+[8] H. Author et al., Vehicle-as-a-Service: Leveraging vehicles
+to build service networks,IEEE Network, 2024.
+[9] I. Author et al., Semantic-aware vehicular edge comput-
+ing with system stability,IEEE Internet of Things Journal,
+2024.
+[10] J. Author et al., SDN-enabled resource allocation for vehic-
+ular edge computing,IEEE Transactions on Network and
+Service Management, 2023.
+[11] K. Author et al., Joint power and spectrum orchestration
+for semantic communication in D2D networks,IEEE Com-
+munications Letters, 2024.
+[12] L. Author et al., Mobility-aware joint task offloading and re-
+source allocation in MEC-enabled vehicular networks,IEEE
+Transactions on Vehicular Technology, 2024.
+[13] M. Author et al., Predictive resource allocation in vehicu-
+lar networks using multi-agent reinforcement learning,IEEE
+Transactions on Intelligent Transportation Systems, 2024.
+[14] N. Author et al., ISAC-enabled V2X networks with spiking
+neural network learning,IEEE Communications Magazine,
+2025.
+[15] O. Author et al., AI-defined vehicle mobility planning us-
+ing graph neural networks,IEEE Transactions on Intelligent
+Transportation Systems, 2025.
+22
+===== PAGE 23 =====
+[16] P. Author et al., End-to-end communication and motion
+planning optimization in autonomous vehicular systems,
+IEEE Transactions on Vehicular Technology, 2024.
+[17] Q. Author et al., Secure Internet of Vehicles communication
+using signcryption schemes,IEEE Transactions on Informa-
+tion Forensics and Security, 2024.
+[18] R. Author et al., Large-scale multi-objective vehicle task
+offloading optimization,IEEE Transactions on Vehicular
+Technology, 2024.
+[19] S. Author et al., DAG-based task scheduling for AI-driven
+autonomous vehicles,IEEE Internet of Things Journal,
+2025.
+[20] T. Author et al., Mobility-aware offloading using idle vehi-
+cles in vehicular edge computing,IEEE Access, 2024.
+[21] M. Kumar et al., Deadline-aware cost and energy efficient
+offloading in mobile edge computing,IEEE Transactions on
+Sustainable Computing, 2024.
+[22] M. Garai et al., AI-enabled vehicular data offloading for
+sustainable smart cities: Taxonomy, KPI models, and open
+challenges,IEEE Access, 2026.
+[23] A. Ghasemzadeh et al., Optimizing edge server placement
+and allocation for enhanced energy efficiency,Cluster Com-
+puting, 2025.
+[24] M. El-Emary et al., Energy efficient and resilient task of-
+floading in UA V-assisted MEC systems,IEEE Open Journal
+of Vehicular Technology, 2025.
+[25] F. Guo et al., Hybrid cloudedgevehicle collaborative task
+offloading using reinforcement learning and game theory,
+IEEE Open Journal of Vehicular Technology, 2026.
+[26] S. Chen et al., An efficient collaborative task offloading ap-
+proach based on multi-objective algorithm in MEC-assisted
+vehicular networks,IEEE Transactions on Vehicular Tech-
+nology, 2025
+[27] X. Ma and X. Yang, V2X wireless resource optimization
+for vehicle-road collaboration in vehicle platoons,Proc.
+23
+===== PAGE 24 =====
+IEEE International Conference on Communications in China
+(ICCC), 2024.
+[28] S. H. Alrubaee, S. K. Al-Jaff, and M. A. Altahrawi, Op-
+timizing downlink resource allocation for high-speed LTE-V
+networks through intelligent scheduling,Journal of Commu-
+nications, vol. 19, no. 3, pp. 133142, 2024.
+[29] Y. Liu et al., Resource-optimized vehicular edge networks
+with fairness constraints,IEEE Transactions on Vehicular
+Technology, 2023.
+[30] H. Guo et al., Energylatency tradeoff for task offloading
+in vehicular edge computing,IEEE Transactions on Mobile
+Computing, 2022.
+[31] Z. Ning et al., Joint computation offloading and service
+caching in vehicular edge computing,IEEE Internet of
+Things Journal, 2023.
+[32] M. Chen et al., Hybrid cloud-edge-vehicle collaborative task
+offloading in vehicular edge computing,Future Generation
+Computer Systems, 2024.
+[33] J. Wang et al., Multi-agent deep reinforcement learning for
+resource allocation in vehicular networks,IEEE Transac-
+tions on Intelligent Transportation Systems, 2023.
+[34] S. Han, F.-Y. Wang, G. Luo, L. Li, and F. Qu, Parallel sur-
+faces: Service-oriented V2X communications for autonomous
+vehicles,IEEE Transactions on Intelligent Vehicles, vol. 8,
+no. 11, pp. 45364545, 2023.
+[35] Annu and P. Rajalakshmi, Towards 6G V2X sidelink: Sur-
+vey of resource allocationMathematical formulations, chal-
+lenges, and proposed solutions,IEEE Open Journal of Ve-
+hicular Technology, vol. 5, pp. 344380, 2024.
+[36] V. Chourasia, S. Pandey, and S. Kumar, Optimizing the
+performance of vehicular delay tolerant networks using multi-
+objective PSO and artificial intelligence,Computer Commu-
+nications, vol. 177, pp. 1023, 2021.
+[37] A. Author et al., Multi-band wireless communication net-
+works: Fundamentals, challenges, and future research direc-
+tions,IEEE Communications Surveys & Tutorials, 2023.
+24
+===== PAGE 25 =====
+[38] L. Author et al., Deep reinforcement learning-based resource
+allocation for IoT networks,IEEE Internet of Things Jour-
+nal, 2023.
+25
+===== PAGE 26 =====
+Figure 1: Comparison of existing resource allocation and task scheduling
+approaches in autonomous vehicular networks.
+26
+===== PAGE 27 =====
+Figure 2: System model of the MEC-enabled autonomous vehicular network
+with DAG-based task offloading and edge computing.
+27
+===== PAGE 28 =====
+Figure 3: MEC-enabled A VN architecture with DAG task offloading and
+edge scheduling.
+28
+===== PAGE 29 =====
+Table 1: List of Mathematical Notations
+Notation Description
+VSet of vehicles
+RSet of MEC servers (RSUs)
+SSet of execution nodes (R  {0})
+Kv Set of applications generated by vehiclev
+Nv,k Set of subtasks of application (v, k)
+Lv,k Set of DAG precedence relations
+xv,k,i,s Binary placement variable
+fv,k,i,s Allocated CPU frequency
+Pv,s Transmission power
+Bv,s Allocated bandwidth
+Cv,k,i Required CPU cycles
+Dv,k,i Input data size
+hv,s Channel power gain
+Iv,s Interference power
+N0 Noise power
+Rv,s Achievable uplink rate
+Tv,k,i Subtask service time
+Sv,k,i Subtask start time
+Fv,k,i Subtask finish time
+T DAG
+v,k Application completion time
+Ecmp
+v,k,i,s Computation energy
+Etx
+v,k,i,s Transmission energy
+JE Total energy consumption objective
+JD Aggregate delay objective
+JB MEC load imbalance objective
+JR Reliability risk objective
+v,k Mean completion time
+v,k Standard deviation of completion time
+v,k Reliability safety factor
+F max
+s Maximum CPU capacity of MEC servers
+Bmax
+s Maximum bandwidth of MEC servers
+P max
+v Maximum transmission power of vehiclev
+29
+===== PAGE 30 =====
+Figure 4: Many-objective optimization framework for DAG-based task of-
+floading in MEC-enabled vehicular networks.
+30
+===== PAGE 31 =====
+Figure 5: Scenario-adaptive DAG optimization framework for MEC-enabled
+vehicular networks.
+31

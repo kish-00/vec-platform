@@ -1,0 +1,16 @@
+metric,value
+AVN total tasks,2000
+AVN unique vehicles,489
+AVN tasks per vehicle (mean),4.08997955010225
+AVN tasks per vehicle (min/max),1/10
+AVN TaskType distribution,"Control=532, Sensor=508, Video=481, Diagnostic=479"
+AVN PositionX range (m),0.0 - 1998.8
+AVN PositionY range (m),0.0 - 100.0
+AVN TaskSize (Mb) range,5.00 - 10.00
+AVN ServiceTime (ms) range,50.01 - 99.97
+EV total rows,5000
+EV Speed (m/s) range,5.00 - 15.00
+EV VehicleType distribution,"electric=2526, car=2474"
+Loaded vehicles,489
+Loaded MEC servers,10
+MEC F_max range (GHz),30.7 - 79.8

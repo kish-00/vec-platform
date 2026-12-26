@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+title: VFC-Offloading-RL — Deep Reinforcement Learning for Delay-Optimized Task Offloading in Vehicular Fog Computing
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+authors:
+  - given-names: Kishore
+    family-names: V
+repository-code: "https://github.com/kishorev/VFC-Offloading-RL"
+url: "https://github.com/kishorev/VFC-Offloading-RL"
+license: Apache-2.0
+license-url: "https://github.com/kishorev/VFC-Offloading-RL/blob/main/LICENSE"
+version: 1.0.0
+date-released: 2026-12-26
+keywords:
+  - vehicular-fog-computing
+  - task-offloading
+  - deep-reinforcement-learning
+  - gymnasium
+  - VFC
+identifiers:
+  - type: doi
+    value: "TODO"
+abstract: >
+  Custom Gymnasium environments and DRL training code for delay-optimized
+  task offloading in vehicular fog computing. Three scenarios (5/10/20 client
+  vehicles) with greedy and conventional baselines; builds on the DRL approach
+  from arXiv:2410.03472 / IEEE 10967415.

@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+title: CP-RBD — Scenario-Adaptive Predictive Many-Objective DAG Resource Optimization for Energy-Efficient Autonomous Vehicular Networks
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+authors:
+  - given-names: Kishore
+    family-names: V
+repository-code: "https://github.com/kishorev/CP-RBD"
+url: "https://github.com/kishorev/CP-RBD"
+license: Apache-2.0
+license-url: "https://github.com/kishorev/CP-RBD/blob/main/LICENSE"
+version: 1.0.0
+date-released: 2026-12-26
+keywords:
+  - vehicular-edge-computing
+  - task-offloading
+  - DAG-scheduling
+  - multi-objective-optimization
+  - reinforcement-learning
+  - CP-RBD
+identifiers:
+  - type: doi
+    value: "TODO"
+abstract: >
+  CP-RBD is a simulation framework for dependent-task DAG scheduling across a
+  fleet of vehicles and road-side units (RSUs) in vehicular edge computing,
+  optimizing energy, delay, load imbalance, and deadline risk simultaneously.

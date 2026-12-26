@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CP-RBD Real-Data Simulation Documentation</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700;900&family=Playfair+Display:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --page-w: 794px;
+    --page-h: 1123px;
+    --U: 39.7px;             /* page-w * 0.05 */
+    --c-bg: #ffffff;
+    --c-primary: #1f2123;
+    --c-header: #395361;
+    --c-accent: #27698a;
+    --c-accent-2: #d14b62;
+    --c-muted: #70777a;
+    --c-border: #b1c5cf;
+    --c-grid: rgba(31, 33, 35, 0.04);
+  }
+  @page { size: 794px 1123px; margin: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    width: 794px; height: 1123px;
+    background: var(--c-bg);
+    font-family: 'Inter', 'Liberation Sans', sans-serif;
+    color: var(--c-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+  .cover-page {
+    position: relative;
+    width: 794px; height: 1123px;
+    background: var(--c-bg);
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+  /* Layer 1: background grid */
+  .cover-layer-1 {
+    position: absolute; inset: 0;
+    overflow: hidden;
+    z-index: 1;
+    background-image:
+      linear-gradient(to right, var(--c-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--c-grid) 1px, transparent 1px);
+    background-size: 50px 50px;
+  }
+  /* Layer 2: structure - left thick anchor line */
+  .cover-layer-2 { position: absolute; inset: 0; z-index: 2; }
+  .anchor-line {
+    position: absolute;
+    left: calc(0.12 * 794px);   /* 95.3px */
+    top: calc(0.10 * 1123px);   /* 112.3px */
+    width: 6px;
+    height: calc(0.80 * 1123px); /* 898.4px */
+    background: var(--c-accent);
+  }
+  /* Layer 3: content - text */
+  .cover-layer-3 {
+    position: absolute; inset: 0;
+    z-index: 3;
+    padding-left: calc(0.12 * 794px + 40px);  /* 135.3px */
+    padding-right: calc(0.10 * 794px);        /* 79.4px */
+  }
+  .kicker {
+    position: absolute;
+    top: calc(0.15 * 1123px);   /* 168.5px */
+    left: calc(0.12 * 794px + 40px);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 3.2px;
+    text-transform: uppercase;
+    color: var(--c-muted);
+    opacity: 0.85;
+  }
+  .hero-title {
+    position: absolute;
+    top: calc(0.24 * 1123px);   /* 269.5px */
+    left: calc(0.12 * 794px + 40px);
+    right: calc(0.10 * 794px);
+    font-family: 'Playfair Display', 'Inter', serif;
+    font-size: 52px;
+    font-weight: 900;
+    line-height: 1.12;
+    letter-spacing: -0.5px;
+    color: var(--c-primary);
+    max-width: 560px;
+  }
+  .hero-title .accent {
+    color: var(--c-accent);
+  }
+  .summary {
+    position: absolute;
+    top: calc(0.50 * 1123px);   /* 561.5px */
+    left: calc(0.12 * 794px + 40px);
+    right: calc(0.15 * 794px);
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.65;
+    color: var(--c-primary);
+    opacity: 0.88;
+    max-width: 510px;
+  }
+  .summary .em {
+    color: var(--c-accent);
+    font-weight: 500;
+  }
+  .meta-block {
+    position: absolute;
+    top: calc(0.78 * 1123px);   /* 876px */
+    left: calc(0.12 * 794px + 40px);
+    right: calc(0.10 * 794px);
+  }
+  .meta-row {
+    display: flex;
+    gap: 40px;
+    margin-bottom: 8px;
+  }
+  .meta-label {
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--c-muted);
+    width: 90px;
+  }
+  .meta-value {
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--c-primary);
+  }
+  .footer-rule {
+    position: absolute;
+    left: calc(0.12 * 794px + 40px);
+    right: calc(0.10 * 794px);
+    bottom: calc(0.08 * 1123px);
+    height: 1px;
+    background: var(--c-border);
+  }
+  .footer-text {
+    position: absolute;
+    left: calc(0.12 * 794px + 40px);
+    right: calc(0.10 * 794px);
+    bottom: calc(0.05 * 1123px);
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    font-weight: 400;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--c-muted);
+  }
+</style>
+</head>
+<body>
+<div class="cover-page">
+  <div class="cover-layer-1"></div>
+
+  <div class="cover-layer-2">
+    <div class="anchor-line"></div>
+  </div>
+
+  <div class="cover-layer-3">
+    <div class="kicker">Technical Documentation &middot; Reproduction Guide</div>
+
+    <div class="hero-title">
+      CP-RBD Simulation<br>
+      on <span class="accent">Real-World</span><br>
+      Vehicular Network Data
+    </div>
+
+    <div class="summary">
+      End-to-end integration of the <span class="em">Critical-Path and Risk-Bounded
+      Decomposition</span> framework with real AVN task traces (489 vehicles,
+      2 000 tasks) and EV traffic telemetry (100 000 vehicles). Benchmarks
+      seven algorithms across four objectives: energy, delay, load imbalance,
+      and deadline risk. Includes data adapter specification, CLI reference,
+      full results tables, and reproducible seed policy.
+    </div>
+
+    <div class="meta-block">
+      <div class="meta-row">
+        <div class="meta-label">Version</div>
+        <div class="meta-value">1.0</div>
+      </div>
+      <div class="meta-row">
+        <div class="meta-label">Date</div>
+        <div class="meta-value">2026-06-27</div>
+      </div>
+      <div class="meta-row">
+        <div class="meta-label">Author</div>
+        <div class="meta-value">CP-RBD Project</div>
+      </div>
+      <div class="meta-row">
+        <div class="meta-label">Scenario</div>
+        <div class="meta-value">V = 489 &middot; R = 10 &middot; 7 algorithms</div>
+      </div>
+    </div>
+
+    <div class="footer-rule"></div>
+    <div class="footer-text">
+      <span>CP-RBD Framework</span>
+      <span>2026</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+title: SACRA-PF — Statistics-Guaranteed Admission Control and Conformal Resource Allocation for Vehicular Edge Computing
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+authors:
+  - given-names: Kishore
+    family-names: V
+repository-code: "https://github.com/kishorev/SACRA-PF"
+url: "https://github.com/kishorev/SACRA-PF"
+license: Apache-2.0
+license-url: "https://github.com/kishorev/SACRA-PF/blob/main/LICENSE"
+version: 1.0.0
+date-released: 2026-12-26
+keywords:
+  - vehicular-edge-computing
+  - admission-control
+  - conformal-prediction
+  - pareto-filtering
+  - multi-objective
+  - SACRA-PF
+identifiers:
+  - type: doi
+    value: "TODO"
+abstract: >
+  SACRA-PF is a complete, tested implementation of admission control with
+  statistical guarantees in vehicular edge computing (VEC). It maps every
+  equation of the client's paper (Eqs. 4-60, Algorithms 1-2) to code with
+  unit tests, hosts 8 published baselines on identical candidate sets, and
+  includes 4 ablations with independent re-calibration.

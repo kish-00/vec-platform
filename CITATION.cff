@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+title: VEC Research Platform — Unified Vehicular Edge Computing Research Artefacts
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+authors:
+  - given-names: Kishore
+    family-names: V
+repository-code: "https://github.com/kishorev/vec-platform"
+url: "https://github.com/kishorev/vec-platform"
+license: Apache-2.0
+license-url: "https://github.com/kishorev/vec-platform/blob/main/LICENSE"
+version: 1.0.0
+date-released: 2026-12-26
+keywords:
+  - vehicular-edge-computing
+  - task-offloading
+  - DAG-scheduling
+  - multi-objective-optimization
+  - admission-control
+  - conformal-prediction
+  - reinforcement-learning
+identifiers:
+  - type: doi
+    value: "TODO"
+abstract: >
+  Unified research platform consolidating three vehicular edge computing
+  artefacts: CP-RBD (many-objective DAG scheduling), SACRA-PF (admission
+  control with statistical guarantees), and VFC-Offloading-RL (VFC offloading
+  RL environments), with shared schema, runner, and comparison harness.
