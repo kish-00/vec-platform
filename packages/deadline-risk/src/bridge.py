@@ -36,6 +36,7 @@ from baselines import BASELINE_FUNCS, reset_dqn_agent, reset_td3_agent  # noqa: 
 from optimizer import cp_rbd_optimize  # noqa: E402
 from resource_manager import (  # noqa: E402
     fleet_load_imbalance, estimate_reliability, compute_makespan,
+    compute_service_times,
 )
 from real_data_loader import load_real_scenario, build_real_dags_for_fleet  # noqa: E402
 from task import Solution  # noqa: E402
@@ -112,6 +113,21 @@ def _local_solution(dag, vehicle, mec_servers, H_v, noise, cfg) -> Solution:
                      np.zeros((1, len(mec_servers))), noise, cfg)
 
 
+def _realized_energy(sol: Solution, dag, vehicle, mec_servers,
+                     row_fresh: np.ndarray, noise: float,
+                     cfg) -> float:
+    """Recompute per-DAG energy under the fresh channel realisation.
+
+    Replays the same placement/resources with the realised uplink rates
+    (SACRA-PF realised-replay semantics) on a copy so ``sol`` is untouched.
+    """
+    from dataclasses import replace
+    copy_sol = replace(sol, energy=0.0)
+    compute_service_times(copy_sol, dag, vehicle, mec_servers, row_fresh,
+                          noise, cfg.kappa_vehicle, cfg.kappa_mec)
+    return float(copy_sol.energy)
+
+
 # ---------------------------------------------------------------------------
 # Cell runner
 # ---------------------------------------------------------------------------
@@ -161,6 +177,8 @@ def run_cprbd_cell(algo: str, V: int, rep: int, seed: int,
                                           noise, cfg)[0]
             loc = _local_solution(dag, vehicles[v], mec_servers, H[v], noise,
                                   cfg)
+            e_real = _realized_energy(sol, dag, vehicles[v], mec_servers,
+                                      row_fresh, noise, cfg)
             records.append({
                 "idx": idx, "slot": slot, "v": v, "ctx": 0,
                 "t_hat": float(sol.makespan_mean),
@@ -169,6 +187,7 @@ def run_cprbd_cell(algo: str, V: int, rep: int, seed: int,
                 "t_real": float(t_real),
                 "deadline": float(dag.T_max),
                 "energy_algo": float(sol.energy),
+                "e_real": float(e_real),
                 "mk_local": float(loc.makespan_mean),
                 "energy_local": float(loc.energy),
             })
