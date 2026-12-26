@@ -63,6 +63,29 @@ class TestCsvExport:
         rep = h.run_all([0.5], 2)
         assert "J_E_std" in rep.summary["A"]
 
+    def test_to_csv_per_density(self, tmp_path):
+        h = _fresh_harness(tmp_path, "pd")
+        h.register(MethodAdapter("A", "pkg",
+                                 lambda s, d, r, seed: {"J_E": d}))
+        rep = h.run_all([0.5, 1.0], 1, scenario="s1")
+        path = os.path.join(str(tmp_path), "pd", "per_density.csv")
+        h.to_csv_per_density(rep, path)
+        with open(path) as f:
+            lines = [line.strip() for line in f if line.strip()]
+        assert lines[0] == "method,density,J_E,J_E_std"
+        assert sorted(lines[1:]) == [
+            "A,0.5,0.5,0.0",
+            "A,1.0,1.0,0.0",
+        ]
+
+    def test_to_csv_per_density_empty_report(self, tmp_path):
+        h = _fresh_harness(tmp_path, "pd_empty")
+        rep = h.run_all([1.0], 1)
+        path = os.path.join(str(tmp_path), "pd_empty", "out.csv")
+        h.to_csv_per_density(rep, path)
+        with open(path) as f:
+            assert f.readline().strip() == "method,density"
+
 
 class TestPairedSeeds:
     def test_all_methods_share_seed_per_cell(self, tmp_path):

@@ -7,7 +7,7 @@ Design principles
   receive identical arrival streams (paired streams).
 - **Checkpoint/resume**: results written incrementally to ``results/raw/``;
   interrupted runs resume without recomputing completed cells. A cell key
-  includes ``(method, scenario, density, rep)`` plus a config/code fingerprint
+  includes ``(method, scenario, density, rep)`` plus a config fingerprint
   so stale checkpoints are never silently reused after algorithm changes.
 - **Package-agnostic**: methods are plugged in through a thin adapter
   interface; see ``shared/harness/harness.py`` ``MethodAdapter``.
@@ -32,9 +32,12 @@ def _slug_with_hash(value: str) -> str:
     """Slug plus a short hash so distinct names can't collide after slugging.
 
     ``a/b`` and ``a b`` both slug to ``a_b``; the hash suffix disambiguates
-    them so one method's checkpoint never overwrites another's.
+    them so one method's checkpoint never overwrites another's. The slug is
+    truncated before the hash so very long names stay within filesystem
+    filename limits.
     """
-    return f"{_slug(value)}_{hashlib.sha256(value.encode()).hexdigest()[:8]}"
+    slug = _slug(value)[:48]
+    return f"{slug}_{hashlib.sha256(value.encode()).hexdigest()[:8]}"
 
 
 def _coerce_metrics(metrics: Dict[str, float]) -> Dict[str, float]:
@@ -96,7 +99,7 @@ class Runner:
     def _compute_fingerprint(self) -> str:
         h = hashlib.sha256()
         h.update(str(self.global_seed).encode())
-        h.update(json.dumps(self.config, sort_keys=True).encode())
+        h.update(json.dumps(self.config, sort_keys=True, default=str).encode())
         return h.hexdigest()[:16]
 
     def cell_fingerprint(self, scenario: str) -> str:

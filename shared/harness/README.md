@@ -25,6 +25,7 @@ harness.register(MethodAdapter("SACRA-PF", "sacra-pf",
                                lambda s, d, r, seed: {"J_E": 1.0}))
 report = harness.run_all(densities=[0.5, 1.0], reps=3, scenario="baseline")
 harness.to_csv(report, "results/summary.csv")
+harness.to_csv_per_density(report, "results/summary_by_density.csv")
 ```
 
 Status: scaffold — zero `MethodAdapter`s are registered yet. The next
