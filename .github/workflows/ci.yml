@@ -30,6 +30,10 @@ jobs:
         working-directory: packages/cp-rbd/src
         run: python run_with_real_data.py --smoke
 
+      - name: Run CP-RBD tests
+        run: |
+          python -m pytest packages/cp-rbd/tests/ -q
+
       - name: Run SACRA-PF test suite
         working-directory: packages/sacra-pf/src
         run: |
