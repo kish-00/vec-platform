@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from shared.metrics import (MetricResult, admission_rate, cp_rbd_scalar,
                             delay, deadline_risk, energy, global_delay,
-                            joint_coverage, load_imbalance, queue_congestion,
+                            joint_coverage, joint_coverage_pooled,
+                            load_imbalance, queue_congestion,
                             service_rate)
 
 
@@ -73,6 +74,25 @@ class TestAdmissionCoverage:
     def test_joint_coverage(self):
         m = joint_coverage([0.98, 0.99, 0.97], "SACRA-PF", "V489", "cell1", 42)
         assert abs(m.value - 0.98) < 1e-9
+        assert m.name == "Coverage"
+
+    def test_joint_coverage_pooled(self):
+        # Pooled: big cell weighs more than small cells.
+        cells = [(98, 100), (1, 2), (0, 1)]
+        m = joint_coverage_pooled(cells, "SACRA-PF", "V489", "cell1", 42)
+        assert abs(m.value - 99.0 / 103.0) < 1e-9  # 99 covered / 103 total
+        assert m.extras["coverage_k"] == 99.0
+        assert m.extras["coverage_n"] == 103.0
+
+    def test_joint_coverage_pooled_excludes_empty_cells(self):
+        cells = [(98, 100), (0, 0), (1, 1)]
+        m = joint_coverage_pooled(cells, "SACRA-PF", "V489", "cell1", 42)
+        assert abs(m.value - 99.0 / 101.0) < 1e-9
+
+    def test_joint_coverage_pooled_all_empty(self):
+        m = joint_coverage_pooled([(0, 0), (0, 0)], "SACRA-PF", "V489",
+                                  "cell1", 42)
+        assert m.value != m.value  # NaN
         assert m.name == "Coverage"
 
 

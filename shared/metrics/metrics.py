@@ -24,7 +24,7 @@ VFC:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -125,11 +125,44 @@ def service_rate(served: int, admitted: int, method: str, scenario: str,
 def joint_coverage(coverages: List[float], method: str, scenario: str,
                    cell: str, seed: int,
                    extras: Optional[Dict[str, float]] = None) -> MetricResult:
-    """Coverage: mean pooled joint coverage across cells (target >= 0.975)."""
+    """Coverage: mean of per-cell coverage fractions.
+
+    This averages the coverage fraction reported per cell, so cells with few
+    admitted DAGs weigh the same as cells with many. It is NOT pooled
+    simultaneous coverage -- use ``joint_coverage_pooled`` for the headline
+    Coverage number (target >= 0.975), which matches SACRA-PF's
+    ``coverage_pooled`` convention (sum covered / sum total over cells).
+    """
     arr = np.asarray(coverages, dtype=float)
     value = float(arr.mean()) if arr.size else 0.0
     return MetricResult("Coverage", value, method, scenario, cell, seed,
                         extras=extras or {})
+
+
+def joint_coverage_pooled(cell_results: List[Tuple[int, int]],
+                          method: str, scenario: str, cell: str, seed: int,
+                          extras: Optional[Dict[str, float]] = None
+                          ) -> MetricResult:
+    """Coverage: pooled simultaneous coverage over admitted cells.
+
+    ``cell_results`` is a list of per-cell ``(covered_count, total_count)``
+    pairs; cells with ``total_count == 0`` (nothing admitted) are excluded.
+    Value = sum(covered) / sum(total) across cells -- the headline Coverage
+    convention (target >= 0.975), matching SACRA-PF's ``coverage_pooled``.
+    Returns NaN when every cell is empty.
+    """
+    tot_k = 0
+    tot_n = 0
+    for covered, total in cell_results:
+        if total:
+            tot_k += int(covered)
+            tot_n += int(total)
+    value = tot_k / tot_n if tot_n else float("nan")
+    e = dict(extras or {})
+    e["coverage_k"] = float(tot_k)
+    e["coverage_n"] = float(tot_n)
+    return MetricResult("Coverage", value, method, scenario, cell, seed,
+                        extras=e)
 
 
 # ---------------------------------------------------------------------------
@@ -175,6 +208,7 @@ __all__ = [
     "admission_rate",
     "service_rate",
     "joint_coverage",
+    "joint_coverage_pooled",
     "global_delay",
     "queue_congestion",
     "cp_rbd_scalar",
