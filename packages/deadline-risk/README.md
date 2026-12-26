@@ -2,7 +2,7 @@
 
 Applies SACRA-PF-style split-conformal admission (delay-only variant of
 Eq. 48-56, in `shared/conformal`) to CP-RBD's seven scheduling algorithms on
-the real-data scenario, and evaluates three admission policies offline on
+the real-data scenario, and evaluates four admission policies offline on
 identical per-DAG records:
 
 | policy | rule | certificate |

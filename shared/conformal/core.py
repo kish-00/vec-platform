@@ -116,6 +116,27 @@ class ConformalDR:
             self.q = scores[k - 1]
         return self.q
 
+    # -------------------------------------------------- fit_split ----------
+    @classmethod
+    def fit_split(cls, records: List[Record], alpha: float, n_min: int,
+                  s_min: float, scale_frac: float = 0.6) -> "ConformalDR":
+        """Fit scales on one calibration sub-pool and the quantile on a
+        disjoint one.
+
+        Scale estimation and order-statistic selection use separate records so
+        calibration scores stay exchangeable with test scores, mirroring
+        SACRA-PF's pilot/validation split (sacra/select/calibration.py). The
+        test set is left entirely untouched. If the quantile sub-pool is too
+        small for the order statistic, Eq. (54) yields q = +inf (cease
+        admission), handled by ``fit_quantile``.
+        """
+        n_scale = max(1, int(round(len(records) * scale_frac)))
+        scale_cal = records[:n_scale]
+        quant_cal = records[n_scale:]
+        inst = cls.fit_scales(scale_cal, alpha=alpha, n_min=n_min, s_min=s_min)
+        inst.fit_quantile(quant_cal)
+        return inst
+
     # -------------------------------------------------- Eq. (55) -----------
     def bound(self, ctx: int, t_hat: float) -> Tuple[float, bool]:
         """Certified upper bound T+; finite only when ctx supported and q finite."""

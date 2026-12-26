@@ -39,12 +39,10 @@ def evaluate_sacra_policy(cell: Dict[str, object], alpha: float = 0.025,
 
     cal_s = [to_s(r) for r in cal]
     test_s = [to_s(r) for r in test]
-    model = ConformalModel.fit_scales(cal_s, alpha=alpha, n_min=n_min,
-                                      s_min_t=s_min_t, s_min_e=s_min_e)
-    try:
-        model.fit_quantile(cal_s)
-    except Exception:
-        model.q = math.inf
+    # scales and quantile on disjoint calibration sub-pools (fit_split), so
+    # calibration scores stay exchangeable with test scores; test set untouched.
+    model = ConformalModel.fit_split(cal_s, alpha=alpha, n_min=n_min,
+                                     s_min_t=s_min_t, s_min_e=s_min_e)
     adm = []
     infos = []
     for r in test_s:

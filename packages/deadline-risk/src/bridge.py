@@ -255,12 +255,10 @@ def evaluate_policies(cell: Dict[str, object], alpha: float = 0.05,
     }
 
     # ---- policy confDR ----
-    caldr = ConformalDR.fit_scales(cal_records, alpha=alpha, n_min=n_min,
-                                   s_min=s_min)
-    try:
-        caldr.fit_quantile(cal_records)
-    except ValueError:
-        caldr.q = math.inf
+    # scales and quantile are fitted on disjoint calibration sub-pools
+    # (fit_split) so calibration scores stay exchangeable with test scores.
+    caldr = ConformalDR.fit_split(cal_records, alpha=alpha, n_min=n_min,
+                                  s_min=s_min)
     adm_c = []
     bounds_c = []
     for r in test_records:

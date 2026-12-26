@@ -107,6 +107,21 @@ class ConformalModel:
             self.q = scores[k - 1]
         return self.q
 
+    # -------------------------------------------------- fit_split ----------
+    @classmethod
+    def fit_split(cls, pilot_records, alpha, n_min, s_min_t, s_min_e,
+                  scale_frac: float = 0.6) -> "ConformalModel":
+        """Fit scales on one calibration sub-pool and the quantile on a
+        disjoint one, mirroring the pilot/validation split in
+        sacra/select/calibration.py so calibration scores stay exchangeable
+        with test scores. The test set is left entirely untouched."""
+        n_scale = max(1, int(round(len(pilot_records) * scale_frac)))
+        scale_cal = pilot_records[:n_scale]
+        quant_cal = pilot_records[n_scale:]
+        inst = cls.fit_scales(scale_cal, alpha, n_min, s_min_t, s_min_e)
+        inst.fit_quantile(quant_cal)
+        return inst
+
     # -------------------------------------------------- Eq. (55) ------------
     def bounds(self, ctx: int, t_hat: float, e_hat: float):
         if ctx not in self.scales or not math.isfinite(self.q):
