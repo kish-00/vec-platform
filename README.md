@@ -3,8 +3,9 @@
 [![CI](https://github.com/kish-00/vec-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/kish-00/vec-platform/actions)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-A unified, private research platform for **vehicular edge computing (VEC)** task offloading,
-DAG scheduling, and admission control with statistical guarantees.
+**Research artefact (public).** A unified research platform for **vehicular edge computing (VEC)**
+task offloading, DAG scheduling, and admission control with statistical guarantees. Code and
+results are released for reproduction and citation; see `CITATION.cff`.
 
 It consolidates three research artefacts into one codebase:
 
@@ -22,13 +23,16 @@ Shared infrastructure:
 
 ## Status
 
-**Private development.** All three packages are working and verified:
+All three packages are working and verified. The headline contribution is the
+**certified deadline-risk conformal layer (Option A)**, which combines CP-RBD
+scheduling with the SACRA-PF conformal admission tier; its broad-grid results
+(the paper tables) are in [`docs/option-a/OPTIONA.md`](docs/option-a/OPTIONA.md).
 
 | Package | Verification | Result |
 |---|---|---|
-| `cp-rbd` | Smoke test + full sweep V∈{50,100,200,489}, R=10 | PASS (~4.7s smoke; ~349.6s full). CP-RBD lowest energy (1206.9 J) and delay (147.5 s) at V=489 |
+| `cp-rbd` | Unit tests + smoke test + full sweep V∈{50,100,200,489}, R=10 | PASS (~4.7s smoke; ~349.6s full). CP-RBD lowest energy (1206.9 J) and delay (147.5 s) at V=489 |
 | `sacra-pf` | pytest suite | PASS (1,950-cell suites; pooled coverage 0.9801–0.9854 ≥ 0.975) |
-| `vfc-offloading-rl` | Import test | Known constraint: full RL stack needs Python 3.10/3.11 (torch/stable-baselines3 have no 3.14 wheels) |
+| `vfc-offloading-rl` | **Experimental**; import test only | Full RL stack needs Python 3.10/3.11 (torch/stable-baselines3 have no 3.14 wheels) — not a release blocker |
 
 ## Quick start
 
@@ -37,7 +41,7 @@ Shared infrastructure:
 git clone https://github.com/kish-00/vec-platform.git
 cd vec-platform
 
-# 2. Create environment (CP-RBD + SACRA-PF run on Python 3.14+)
+# 2. Create environment (CP-RBD + SACRA-PF + Option A run on Python 3.10+)
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -50,18 +54,28 @@ python run_with_real_data.py --smoke
 cd ../../sacra-pf/src
 python scripts/run_experiments.py --help
 
-# 5. VFC environments (Python 3.10/3.11 for the torch/RL stack)
-cd ../../vfc-offloading-rl/src
-python vfcenv.py
+# 5. Option A — deadline-risk conformal bridge (paper tables)
+cd ../.. && python packages/deadline-risk/src/run_smoke.py --help
+
+# 6. VFC environments — EXPERIMENTAL, requires Python 3.10 or 3.11
+#    (torch / stable-baselines3 have no 3.14 wheels). Use a SEPARATE venv:
+python3.11 -m venv .venv-vfc && source .venv-vfc/bin/activate
+pip install -r requirements-vfc.txt
+cd packages/vfc-offloading-rl/src && python vfcenv.py
 ```
 
 ## Continuous integration
 
 GitHub Actions runs on every push/PR to `main`:
-- CP-RBD smoke test (`packages/cp-rbd/src/run_with_real_data.py --smoke`)
-- SACRA-PF test suite (`packages/sacra-pf/src/tests/`)
 
-VFC-Offloading-RL is exercised informally (its RL stack needs Python 3.10/3.11).
+1. Shared infrastructure tests — `shared/tests/`
+2. CP-RBD smoke test — `packages/cp-rbd/src/run_with_real_data.py --smoke`
+3. SACRA-PF test suite — `packages/sacra-pf/src/tests/`
+4. Deadline-risk smoke (Option A conformal bridge)
+5. Cross-package smoke (harness + adapters)
+
+VFC-Offloading-RL is exercised by an import job on Python 3.10/3.11; its full RL
+training stack is experimental and not part of the release gate.
 
 ## Repository layout
 
@@ -73,7 +87,10 @@ vec-platform/
 ├── requirements.txt         shared Python dependencies
 ├── requirements-vfc.txt     VFC RL stack (Python 3.10/3.11)
 ├── .gitignore
-├── .github/workflows/ci.yml GitHub Actions smoke test + SACRA-PF suite
+├── .github/workflows/ci.yml GitHub Actions (5 test steps + VFC import matrix)
+├── CONTRIBUTING.md          branch + PR workflow, test commands
+├── CHANGELOG.md             release history
+├── SECURITY.md              vulnerability reporting
 ├── packages/                research artefacts
 │   ├── cp-rbd/              CP-RBD DAG scheduler (+ docs: audit, conformance, figure guide)
 │   ├── sacra-pf/            SACRA-PF admission control (+ tests/)
