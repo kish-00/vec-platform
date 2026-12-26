@@ -1,6 +1,7 @@
 # Shared Metrics
 
-Common metric definitions used across all packages so results are comparable.
+Canonical metric definitions used across all packages so results are
+comparable. Pure NumPy; no heavy ML dependencies.
 
 ## Primary objectives (CP-RBD / SACRA-PF)
 
@@ -9,24 +10,30 @@ Common metric definitions used across all packages so results are comparable.
 | J_E | Energy | Total compute + transmit energy (J) |
 | J_D | Delay | DAG makespan / completion time (s) |
 | J_B | Load imbalance | Variance of MEC server utilisation |
-| J_R | Deadline risk | Pr(makespan > T_max) — Monte-Carlo violation probability |
+| J_R | Deadline risk | Fraction of DAGs missing their deadline |
 
 ## SACRA-PF admission metrics
 
 | Symbol | Name | Definition |
 |---|---|---|
-| R_adm | Admission rate | Fraction of admitted DAGs |
+| R_adm | Admission rate | Fraction of offered DAGs admitted |
 | R_service | Service rate | Fraction of admitted DAGs meeting deadlines |
-| Coverage | Joint coverage | Pooled simultaneous coverage (target ≥ 0.975) |
+| Coverage | Joint coverage | Mean pooled joint coverage across cells (target ≥ 0.975) |
 
 ## VFC metrics
 
 | Name | Definition |
 |---|---|
-| Global delay | Average task completion delay |
-| Queue congestion | Queue length over time |
+| Global delay | Average task completion delay (s) |
+| Queue congestion | Time-averaged queue length (tasks) |
 
-## Status
+## Implementation
 
-Metric definitions documented here; implementation lives in each package.
-`shared/metrics/` will hold a canonical Python module as the next milestone.
+- `shared/metrics/metrics.py` — `MetricResult` dataclass + `energy`, `delay`,
+  `load_imbalance`, `deadline_risk`, `admission_rate`, `service_rate`,
+  `joint_coverage`, `global_delay`, `queue_congestion`, `cp_rbd_scalar`.
+- `shared/metrics/METRICS.md` — full metric catalog with symbols and ranges.
+
+## Tests
+
+`shared/tests/test_metrics.py` — unit tests for every metric function.

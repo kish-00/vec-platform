@@ -6,25 +6,53 @@ Design principles
   drives the episode sampler and contact geometry so all methods at a cell
   receive identical arrival streams (paired streams).
 - **Checkpoint/resume**: results written incrementally to ``results/raw/``;
-  interrupted runs resume without recomputing completed cells.
+  interrupted runs resume without recomputing completed cells. A cell key
+  includes ``(method, scenario, density, rep)`` plus a config fingerprint
+  so stale checkpoints are never silently reused after algorithm changes.
 - **Package-agnostic**: methods are plugged in through a thin adapter
-  interface; see ``shared/runner/adapter.py`` concept below.
-
-Status
-------
-Reference scaffold. The canonical per-package runners live in
-``packages/sacra-pf/src/sacra/experiments/``; this module is the platform
-wrapper planned for the next milestone.
+  interface; see ``shared/harness/harness.py`` ``MethodAdapter``.
 """
 from __future__ import annotations
 
-import csv
+import hashlib
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 import numpy as np
+
+
+def _slug(value: str) -> str:
+    """Filesystem-safe slug: keep alnum/dash/underscore, replace everything else."""
+    return "".join(c if (c.isalnum() or c in "-_") else "_" for c in value)
+
+
+def _slug_with_hash(value: str) -> str:
+    """Slug plus a short hash so distinct names can't collide after slugging.
+
+    ``a/b`` and ``a b`` both slug to ``a_b``; the hash suffix disambiguates
+    them so one method's checkpoint never overwrites another's. The slug is
+    truncated before the hash so very long names stay within filesystem
+    filename limits.
+    """
+    slug = _slug(value)[:48]
+    return f"{slug}_{hashlib.sha256(value.encode()).hexdigest()[:8]}"
+
+
+def _coerce_metrics(metrics: Dict[str, float]) -> Dict[str, float]:
+    """Coerce numpy / decimal scalar values to plain Python float/int for JSON."""
+    out: Dict[str, float] = {}
+    for k, v in metrics.items():
+        if isinstance(v, (np.floating, np.integer)):
+            out[k] = v.item()
+        elif isinstance(v, float):
+            out[k] = v
+        elif isinstance(v, int):
+            out[k] = v  # keep Python int as int
+        else:
+            out[k] = float(v)
+    return out
 
 
 @dataclass
@@ -35,17 +63,22 @@ class CellResult:
     rep: int
     seed: int
     metrics: Dict[str, float] = field(default_factory=dict)
+    fingerprint: str = ""
 
 
 class Runner:
     """Deterministic experiment runner with per-cell checkpoint/resume."""
 
     def __init__(self, global_seed: int = 42,
-                 results_dir: str | Path = "results/raw"):
+                 results_dir: str | Path = "results/raw",
+                 config: Optional[Dict[str, object]] = None):
         self.global_seed = int(global_seed)
         self.results_dir = Path(results_dir)
         self.results_dir.mkdir(parents=True, exist_ok=True)
-        self._rng = np.random.default_rng(self.global_seed)
+        self.config = dict(config or {})
+        # Fingerprint binds checkpoints to (seed, scenario, config) so a change
+        # in any of these invalidates prior checkpoints instead of reusing them.
+        self.fingerprint = self._compute_fingerprint()
 
     # ------------------------------------------------------------------
     # Seeding
@@ -61,25 +94,49 @@ class Runner:
         return int(ss.generate_state(1)[0])
 
     # ------------------------------------------------------------------
+    # Fingerprinting
+    # ------------------------------------------------------------------
+    def _compute_fingerprint(self) -> str:
+        h = hashlib.sha256()
+        h.update(str(self.global_seed).encode())
+        h.update(json.dumps(self.config, sort_keys=True, default=str).encode())
+        return h.hexdigest()[:16]
+
+    def cell_fingerprint(self, scenario: str) -> str:
+        h = hashlib.sha256()
+        h.update(self.fingerprint.encode())
+        h.update(scenario.encode())
+        return h.hexdigest()[:16]
+
+    # ------------------------------------------------------------------
     # Checkpoint / resume
     # ------------------------------------------------------------------
-    def _cell_path(self, method: str, density: float, rep: int) -> Path:
-        safe = f"{method}_d{density:.6f}_r{rep}"
+    def _cell_path(self, method: str, scenario: str, density: float,
+                   rep: int) -> Path:
+        safe = (f"{_slug_with_hash(method)}_"
+                f"{_slug_with_hash(scenario)}_"
+                f"fp{self.cell_fingerprint(scenario)}_"
+                f"d{density:.6f}_r{rep}")
         return self.results_dir / f"cell_{safe}.json"
 
-    def has_cell(self, method: str, density: float, rep: int) -> bool:
-        return self._cell_path(method, density, rep).exists()
+    def has_cell(self, method: str, scenario: str, density: float,
+                 rep: int) -> bool:
+        return self._cell_path(method, scenario, density, rep).exists()
 
-    def read_cell(self, method: str, density: float, rep: int) -> CellResult:
-        with open(self._cell_path(method, density, rep)) as fh:
+    def read_cell(self, method: str, scenario: str, density: float,
+                  rep: int) -> CellResult:
+        with open(self._cell_path(method, scenario, density, rep)) as fh:
             data = json.load(fh)
         return CellResult(**data)
 
     def write_cell(self, result: CellResult) -> None:
-        path = self._cell_path(result.method, result.density, result.rep)
+        path = self._cell_path(result.method, result.scenario,
+                               result.density, result.rep)
         tmp = path.with_suffix(".json.tmp")
+        payload = asdict(result)
+        payload["metrics"] = _coerce_metrics(result.metrics)
         with open(tmp, "w") as fh:
-            json.dump(asdict(result), fh, indent=2)
+            json.dump(payload, fh, indent=2)
         tmp.replace(path)
 
     # ------------------------------------------------------------------
@@ -87,34 +144,40 @@ class Runner:
     # ------------------------------------------------------------------
     def run_cells(self, methods: List[str], densities: List[float],
                   reps: int,
-                  run_method: Callable[[str, float, int, int], Dict[str, float]],
+                  run_method: Callable[[str, str, float, int, int],
+                                       Dict[str, float]],
+                  scenario: str = "default",
                   resume: bool = True) -> List[CellResult]:
         """Run every (method, density, rep) cell.
 
-        ``run_method(method, density, rep, seed)`` returns a dict of metrics.
-        Completed cells are skipped when ``resume`` is True.
+        ``run_method(method, scenario, density, rep, seed)`` returns a dict of
+        metrics. Completed cells are skipped when ``resume`` is True.
         """
         results: List[CellResult] = []
         total = len(methods) * len(densities) * reps
         done = 0
+        cfg_fp = self.cell_fingerprint(scenario)
         for method in methods:
             for density in densities:
                 for rep in range(reps):
                     done += 1
-                    if resume and self.has_cell(method, density, rep):
-                        results.append(self.read_cell(method, density, rep))
+                    if resume and self.has_cell(method, scenario, density, rep):
+                        results.append(
+                            self.read_cell(method, scenario, density, rep)
+                        )
                         continue
                     seed = self.cell_seed(density, rep)
-                    metrics = run_method(method, density, rep, seed)
+                    metrics = run_method(method, scenario, density, rep, seed)
                     result = CellResult(
-                        method=method, scenario="default", density=density,
+                        method=method, scenario=scenario, density=density,
                         rep=rep, seed=seed, metrics=metrics,
+                        fingerprint=cfg_fp,
                     )
                     self.write_cell(result)
                     results.append(result)
                     if done % 10 == 0 or done == total:
                         print(f"  [{done}/{total}] {method} "
-                              f"d={density} r={rep} -> {metrics}")
+                              f"[{scenario}] d={density} r={rep} -> {metrics}")
         return results
 
     def summary(self) -> List[Dict[str, object]]:
@@ -126,4 +189,4 @@ class Runner:
         return rows
 
 
-__all__ = ["Runner", "CellResult"]
+__all__ = ["Runner", "CellResult", "_slug", "_coerce_metrics"]

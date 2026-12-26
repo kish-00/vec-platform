@@ -7,8 +7,10 @@ changes into any package.
 Tables: dags, tasks, edges, mobility (+ meta.json).
 """
 
-from .schema import Dataset, DatasetError, load, TABLE_COLUMNS, REQUIRED_FILES
+from .schema import (Dataset, DatasetError, load, REQUIRED_FILES,
+                     SCHEMA_VERSION, TABLE_COLUMNS)
 
-__all__ = ["Dataset", "DatasetError", "load", "TABLE_COLUMNS", "REQUIRED_FILES"]
+__all__ = ["Dataset", "DatasetError", "load", "SCHEMA_VERSION",
+           "TABLE_COLUMNS", "REQUIRED_FILES"]
 
 __version__ = "1.0.0"

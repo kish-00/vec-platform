@@ -59,7 +59,7 @@ python vfcenv.py
 
 GitHub Actions runs on every push/PR to `main`:
 - CP-RBD smoke test (`packages/cp-rbd/src/run_with_real_data.py --smoke`)
-- SACRA-PF test suite (`packages/sacra-pf/tests/`)
+- SACRA-PF test suite (`packages/sacra-pf/src/tests/`)
 
 VFC-Offloading-RL is exercised informally (its RL stack needs Python 3.10/3.11).
 
