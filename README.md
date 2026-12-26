@@ -118,7 +118,7 @@ Apache License 2.0. See `LICENSE`.
 
 ## Citation
 
-See `CITATION.cff`. The DOI will be assigned via Zenodo on the first tagged release; cite the repository URL until then:
+See `CITATION.cff`. The archived release is on Zenodo at [10.5281/zenodo.25667870](https://doi.org/10.5281/zenodo.25667870) (concept DOI for all versions: 10.5281/zenodo.25667869).
 
 ```
 @software{vec-platform-2026,
@@ -126,6 +126,7 @@ See `CITATION.cff`. The DOI will be assigned via Zenodo on the first tagged rele
   title        = {VEC Research Platform},
   year         = 2026,
   version      = {1.0.0},
+  doi          = {10.5281/zenodo.25667870},
   url          = {https://github.com/kish-00/vec-platform}
 }
 ```
