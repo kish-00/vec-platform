@@ -14,6 +14,7 @@ metrics; calibration DAGs are never scored (split-conformal protocol).
 """
 from __future__ import annotations
 
+import copy
 import math
 import sys
 import zlib
@@ -137,8 +138,15 @@ def run_cprbd_cell(algo: str, V: int, rep: int, seed: int,
 
     Split-conformal protocol: even-index DAGs (across slots) are calibration,
     odd-index DAGs are test. Only test DAGs are scored by the policies.
+
+    The scenario cache (``_scenario``) returns shared Vehicle objects; we
+    deep-copy them here so each algorithm cell starts from identical initial
+    positions. Without this, ``RealDataEnvironmentShim.step()`` mutates the
+    cached vehicles in place (``task.py:move``) and later algorithms in the
+    same process see drifted positions, breaking the paired-cell assumption.
     """
     cfg0, vehicles, mec_servers, avn_df = _scenario(V, seed)
+    vehicles = copy.deepcopy(vehicles)
     cfg = SimConfig(**{**cfg0.to_dict(), "V": int(V), "R": int(n_rsus),
                        "seed": int(seed)})
     noise = cfg.noise_mw
