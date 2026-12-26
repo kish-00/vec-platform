@@ -15,10 +15,10 @@ over calibration + test exchangeability, where the score is the
 max-normalised absolute residual  delta = |T_real - T_hat| / s(ctx)  with
 per-context MAD scales floored at ``s_min`` (SACRA-PF Eq. 48-56 delay-only
 variant). Because ``T+ = T_hat + s(ctx) * q`` with ``q`` the finite-sample
-order statistic (Eq. 53-54), admitting only DAGs with ``T+ <= deadline``
-certifies
-
-    Pr(deadline miss among admitted) <= alpha * n_admitted/n_test  ... disclosed
+order statistic (Eq. 53-54), admitting only DAGs with ``T+ <= deadline`` means
+every admitted miss implies a bound violation ``T_real > T+``; the marginal
+certificate bounds bound violations, and admission-conditional risk is
+reported as a diagnostic only.
 
 Scope guards (mirror SACRA-PF Corollary 1): unsupported context -> reject;
 infinite quantile (k > n) -> cease admission (q = +inf); no
