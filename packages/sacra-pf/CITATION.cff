@@ -5,10 +5,10 @@ type: software
 authors:
   - given-names: Kishore
     family-names: V
-repository-code: "https://github.com/kishorev/SACRA-PF"
-url: "https://github.com/kishorev/SACRA-PF"
+repository-code: "https://github.com/kish-00/vec-platform/tree/main/packages/sacra-pf"
+url: "https://github.com/kish-00/vec-platform/tree/main/packages/sacra-pf"
 license: Apache-2.0
-license-url: "https://github.com/kishorev/SACRA-PF/blob/main/LICENSE"
+license-url: "https://github.com/kish-00/vec-platform/tree/main/packages/sacra-pf/blob/main/LICENSE"
 version: 1.0.0
 date-released: 2026-12-26
 keywords:

@@ -5,10 +5,10 @@ type: software
 authors:
   - given-names: Kishore
     family-names: V
-repository-code: "https://github.com/kishorev/VFC-Offloading-RL"
-url: "https://github.com/kishorev/VFC-Offloading-RL"
+repository-code: "https://github.com/kish-00/vec-platform/tree/main/packages/vfc-offloading-rl"
+url: "https://github.com/kish-00/vec-platform/tree/main/packages/vfc-offloading-rl"
 license: Apache-2.0
-license-url: "https://github.com/kishorev/VFC-Offloading-RL/blob/main/LICENSE"
+license-url: "https://github.com/kish-00/vec-platform/tree/main/packages/vfc-offloading-rl/blob/main/LICENSE"
 version: 1.0.0
 date-released: 2026-12-26
 keywords:
