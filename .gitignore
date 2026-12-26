@@ -68,3 +68,6 @@ packages/*/results*/checkpoint.json
 *.zip
 *.tar.gz
 *.gz
+# Exception: small trained SB3 models referenced by vfcenv.py at import time
+# (results/out-*.txt are the outputs of these models)
+!packages/vfc-offloading-rl/src/trained_models/*.zip
