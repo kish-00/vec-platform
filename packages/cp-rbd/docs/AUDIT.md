@@ -73,42 +73,26 @@ I ran the code. These pieces work and are physically sound:
 
 ## 3. Correctness gaps to fix (before final delivery) ⚠️
 
-### GAP-1 (HIGH): TD3 actor never performs a gradient update
-**File:** `baselines.py:565-617` and `baselines.py:652-670`
+### GAP-1 (HIGH): TD3 actor never performs a gradient update — FIXED
+**File:** `baselines.py`
 
-The `train_step` method contains an inline "delayed policy update" block
-(lines 566-612) that is **entirely `pass` placeholders** — the actor gradient is
-computed into a `d_a` array but discarded (`pass`). The correct, fully-written
-`_update_actor` method (lines 652-670) is **defined but never called**.
+`train_step` now calls `self._update_actor(batch_size)` every
+`policy_delay` critic updates (`baselines.py:598-604`), applying the
+deterministic policy gradient through critic1 into the actor
+(`_actor_gradient` / `_update_actor`, `baselines.py:612-665`). TD3's actor is
+no longer a Polyak-only drift baseline.
 
-**Consequence:** TD3's critics train, but the actor policy only changes via
-Polyak target-averaging drift, not deterministic-policy-gradient descent. It will
-*produce numbers* but is a crippled baseline — it will underperform a correctly
-trained TD3, making CP-RBD look better than a fair comparison warrants.
+### GAP-2 (HIGH): "Risk-Bounded" constraint is a no-op — FIXED
+**Files:** `config.py`, `resource_manager.py`, `optimizer.py`, `task.py`
 
-**Fix:** replace the `pass`-block in `train_step` with a call to
-`self._update_actor(batch_size)`. ~3 lines.
-
-The client explicitly asked for a TD3 comparison — this must be correct.
-
-### GAP-2 (HIGH): "Risk-Bounded" constraint is a no-op
-**Files:** `config.py:82`, `resource_manager.py:138-204`, `optimizer.py`
-
-`beta_safety = 1.645` (the 95% Gaussian quantile) and `makespan_var` are both
-computed but **never used in any constraint**. The reliability model returns
-`violation = mean(makespans > T_max)` — a plain fraction, with no
-chance-constraint of the form `μ + β·σ ≤ T_max`.
-
-**Consequence:** The "RBD" (Risk-Bounded Decomposition) in CP-RBD is in name
-only. The deadline-risk the optimizer sees is a binary 0/1 in the fast path and
-a Monte-Carlo fraction in the confirm path — there is no variance-aware safety
-margin. This is a *modelling* gap against the paper's stated method, and a
-reviewer would flag it.
-
-**Fix:** implement the chance constraint
-`Pr(makespan > T_max) ≤ ε  ⟺  μ + Φ⁻¹(1−ε)·σ ≤ T_max`
-in `estimate_reliability` (return it) and let CP-RBD penalize its violation.
-~15 lines.
+`estimate_reliability` now stores the Eq. (29) risk-bounded slack on the
+solution: `sol.safety_slack = max(0, (μ + β·σ − T_max) / T_max)` with
+`β = cfg.beta_safety = 1.645` (`resource_manager.py:278-279`), and the CP-RBD
+optimizer uses `sol.safety_slack` as its smooth deadline-risk penalty
+(`optimizer.py:221-222, 305, 428`). The reported `J_R` metric remains the pure
+Monte-Carlo violation fraction `Pr(makespan > T_max)` per the spec
+(`resource_manager.py:270-272`), so the metric and the search signal are no
+longer conflated.
 
 ### GAP-3 (MEDIUM): `comparison_table.csv` is malformed + J_B/J_R all-zero
 **File:** output of `plotting.py:268-307`
@@ -167,15 +151,15 @@ front as a true Pareto frontier.
 
 ---
 
-## 5. Recommended fix order (when you greenlight)
+## 5. Fix order and status
 
-1. **Smoke test** under current env to catch numpy/pandas breakage (~3 min).
-2. **Fix GAP-1** (TD3 actor) — 3 lines, biggest correctness win.
-3. **Fix GAP-2** (risk-bounded constraint) — ~15 lines, restores the "RBD" claim.
-4. **Fix GAP-4** (R default = 10) — 1 line, fixes the many-objective framing.
-5. **Fix GAP-3** (comparison table) — flows from GAP-4.
-6. **Fix GAP-5** (Pareto grid) — cosmetic but strengthens the paper.
-7. **Canonicalize** to one directory.
+1. **Smoke test** under current env — done (numpy 2.4.6 / pandas 3.0.3; `run_with_real_data.py --smoke` passes in ~6 s).
+2. **GAP-1** (TD3 actor) — FIXED.
+3. **GAP-2** (risk-bounded constraint) — FIXED.
+4. **GAP-4** (R default = 10) — open: `config.py` default R=2 vs README's R=10.
+5. **GAP-3** (comparison table / J_B J_R zeros) — open, flows from GAP-4.
+6. **GAP-5** (Pareto grid) — open, cosmetic.
+7. **Canonicalize** to one directory (`cp_rbd/` vs `CP_RBD_Framework/`) — open.
 8. **Full re-run**: V∈{20,40,60,80,100} × R∈{5,10,15,20} × N∈{5,10,15,20} ×
    D∈{0.5,2,3.5,5}, 3 runs × 20 slots × 7 algos → ~45-90 min wall-clock.
 9. Regenerate all 10 figures + CSVs from the fresh run.
