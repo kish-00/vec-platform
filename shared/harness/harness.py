@@ -137,5 +137,35 @@ class CompareHarness:
             writer.writeheader()
             writer.writerows(rows)
 
+    def to_csv_per_density(self, report: ComparisonReport, path: str | Path) -> None:
+        """Write per-density breakdown: one row per (method, density).
+
+        Includes ``density`` column so density-dependent differences are
+        visible instead of being pooled into a single mean.
+        """
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        rows = []
+        for density, method_map in report.by_density.items():
+            for method, metrics in method_map.items():
+                row = {"method": method, "density": density}
+                row.update(metrics)
+                rows.append(row)
+        if not rows:
+            with open(path, "w", newline="") as fh:
+                fh.write("method,density\n")
+            return
+        fields = ["method", "density"]
+        seen = set(fields)
+        for row in rows:
+            for k in row:
+                if k not in seen:
+                    fields.append(k)
+                    seen.add(k)
+        with open(path, "w", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+
 
 __all__ = ["MethodAdapter", "ComparisonReport", "CompareHarness"]

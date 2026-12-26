@@ -28,6 +28,15 @@ def _slug(value: str) -> str:
     return "".join(c if (c.isalnum() or c in "-_") else "_" for c in value)
 
 
+def _slug_with_hash(value: str) -> str:
+    """Slug plus a short hash so distinct names can't collide after slugging.
+
+    ``a/b`` and ``a b`` both slug to ``a_b``; the hash suffix disambiguates
+    them so one method's checkpoint never overwrites another's.
+    """
+    return f"{_slug(value)}_{hashlib.sha256(value.encode()).hexdigest()[:8]}"
+
+
 def _coerce_metrics(metrics: Dict[str, float]) -> Dict[str, float]:
     """Coerce numpy / decimal scalar values to plain Python float/int for JSON."""
     out: Dict[str, float] = {}
@@ -37,7 +46,7 @@ def _coerce_metrics(metrics: Dict[str, float]) -> Dict[str, float]:
         elif isinstance(v, float):
             out[k] = v
         elif isinstance(v, int):
-            out[k] = float(v)
+            out[k] = v  # keep Python int as int
         else:
             out[k] = float(v)
     return out
@@ -101,7 +110,10 @@ class Runner:
     # ------------------------------------------------------------------
     def _cell_path(self, method: str, scenario: str, density: float,
                    rep: int) -> Path:
-        safe = f"{_slug(method)}_{_slug(scenario)}_d{density:.6f}_r{rep}"
+        safe = (f"{_slug_with_hash(method)}_"
+                f"{_slug_with_hash(scenario)}_"
+                f"fp{self.cell_fingerprint(scenario)}_"
+                f"d{density:.6f}_r{rep}")
         return self.results_dir / f"cell_{safe}.json"
 
     def has_cell(self, method: str, scenario: str, density: float,

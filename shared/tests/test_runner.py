@@ -95,12 +95,15 @@ class TestCheckpointResume:
             calls.append(1)
             return {"J_E": 1.0}
 
-        # Same results dir tag, different configs -> checkpoints invalidated.
-        r1 = _fresh_runner(tmp_path, "fp_v1", config={"version": 1})
+        # Same results dir, different configs -> checkpoints invalidated.
+        results_dir = tmp_path / "fp"
+        r1 = Runner(global_seed=1, results_dir=str(results_dir),
+                    config={"version": 1})
         r1.run_cells(["A"], [1.0], 1, collect, scenario="s1")
         assert len(calls) == 1
 
-        r2 = _fresh_runner(tmp_path, "fp_v2", config={"version": 2})
+        r2 = Runner(global_seed=1, results_dir=str(results_dir),
+                    config={"version": 2})
         r2.run_cells(["A"], [1.0], 1, collect, scenario="s1")
         assert len(calls) == 2, "config change should invalidate checkpoint"
 
@@ -116,11 +119,19 @@ class TestCheckpointResume:
         assert data["metrics"] == {"J_E": 1.5, "N": 3}
 
     def test_slash_method_name_safe(self, tmp_path):
-        r = _fresh_runner(tmp_path, "slash")
+        r = Runner(global_seed=1, results_dir=str(tmp_path / "slash"))
         r.run_cells(["a/b"], [1.0], 1, lambda *a: {"J_E": 1.0}, scenario="s1")
-        files = glob.glob(str(tmp_path / "slash" / "cell_*.json"))
-        assert len(files) == 1
-        assert "/" not in os.path.basename(files[0])
+        r.run_cells(["a b"], [1.0], 1, lambda *a: {"J_E": 2.0}, scenario="s1")
+        rows = r.summary()
+        assert len(rows) == 2, "colliding slugs must not overwrite each other"
+        methods = {x["method"] for x in rows}
+        assert methods == {"a/b", "a b"}
+
+    def test_slug_with_hash_disambiguates(self):
+        from shared.runner import _slug_with_hash
+        assert _slug_with_hash("a/b") != _slug_with_hash("a b")
+        assert _slug_with_hash("a/b").startswith("a_b")
+        assert _slug_with_hash("a b").startswith("a_b")
 
     def test_write_then_read_roundtrip(self, tmp_path):
         r = _fresh_runner(tmp_path, "roundtrip")

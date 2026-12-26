@@ -61,14 +61,20 @@ REQUIRED_FILES = list(TABLE_COLUMNS.keys()) + ["meta"]
 SCHEMA_VERSION = "1.0"
 
 # meta.json fields that must be present and their expected types.
-META_SCHEMA: Dict[str, type] = {
+# meta.json fields that must be present and their expected types.
+# Floats accept int values too (JSON numbers have no int/float distinction),
+# but bools are never accepted as ints (isinstance(True, int) is True in Python).
+META_SCHEMA: Dict[str, type | tuple] = {
     "schema_version": str,
     "generator_seed": int,
     "n_vehicles": int,
-    "pool_horizon_s": float,
-    "arrival_rate_per_vehicle": float,
+    "pool_horizon_s": (float, int),
+    "arrival_rate_per_vehicle": (float, int),
     "notes": str,
 }
+
+# meta.json float-typed fields that must be finite (reject NaN / Inf).
+META_FINITE_FLOAT_FIELDS = ["pool_horizon_s", "arrival_rate_per_vehicle"]
 
 # Float columns that must be finite (reject NaN / Inf) after coercion.
 FINITE_FLOAT_COLUMNS: Dict[str, List[str]] = {
@@ -111,6 +117,30 @@ def _coerce_float(row: dict, col: str, context: str) -> float:
         ) from exc
 
 
+def _check_meta_type(value: object, expected: type | tuple, key: str,
+                     context: str) -> None:
+    """Validate a single meta.json value against its expected type.
+
+    Booleans are rejected for integer-typed fields. Int values are accepted
+    for float-typed fields (JSON has no int/float distinction).
+    """
+    if isinstance(value, bool):
+        raise DatasetError(
+            f"{context}: meta.json key {key!r} must be {expected}, got bool"
+        )
+    if isinstance(expected, tuple):
+        if not any(isinstance(value, t) for t in expected):
+            raise DatasetError(
+                f"{context}: meta.json key {key!r} must be one of "
+                f"{expected}, got {type(value).__name__}"
+            )
+    elif not isinstance(value, expected):
+        raise DatasetError(
+            f"{context}: meta.json key {key!r} must be {expected.__name__}, "
+            f"got {type(value).__name__}"
+        )
+
+
 def _validate_meta(meta: object, context: str) -> dict:
     """Validate meta.json structure; return the parsed dict or raise DatasetError."""
     if not isinstance(meta, dict):
@@ -119,15 +149,22 @@ def _validate_meta(meta: object, context: str) -> dict:
     if missing:
         raise DatasetError(f"{context}: meta.json missing keys: {', '.join(missing)}")
     for k, typ in META_SCHEMA.items():
-        if not isinstance(meta[k], typ):
+        _check_meta_type(meta[k], typ, k, context)
+    # Finiteness check on meta float fields
+    for k in META_FINITE_FLOAT_FIELDS:
+        v = meta[k]
+        if isinstance(v, (int, float)) and not np.isfinite(float(v)):
             raise DatasetError(
-                f"{context}: meta.json key {k!r} must be {typ.__name__}, "
-                f"got {type(meta[k]).__name__}"
+                f"{context}: meta.json key {k!r} value {v!r} is not finite"
             )
     if meta["schema_version"] != SCHEMA_VERSION:
         raise DatasetError(
             f"{context}: meta.json schema_version {meta['schema_version']!r} != "
             f"expected {SCHEMA_VERSION!r}"
+        )
+    if int(meta["n_vehicles"]) <= 0:
+        raise DatasetError(
+            f"{context}: meta.json n_vehicles must be > 0, got {meta['n_vehicles']}"
         )
     return meta
 

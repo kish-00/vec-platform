@@ -183,3 +183,39 @@ class TestMetaTypes:
                        dags_rows=[[1, 0, 0.0, 10.0, 1]], meta=meta)
         with pytest.raises(DatasetError):
             load(root)
+
+    def test_meta_int_for_float_field_accepted(self, tmp_path):
+        meta = _valid_meta()
+        meta["pool_horizon_s"] = 10  # int accepted for float field
+        root = str(tmp_path / "meta_int_float")
+        _write_dataset(root, [[1, 1, 1.0, 1.0, 1.0]], [],
+                       dags_rows=[[1, 0, 0.0, 10.0, 1]], meta=meta)
+        ds = load(root)  # should not raise
+        assert ds.meta["pool_horizon_s"] == 10
+
+    def test_meta_bool_for_int_field_rejected(self, tmp_path):
+        meta = _valid_meta()
+        meta["generator_seed"] = True  # bool not accepted as int
+        root = str(tmp_path / "meta_bool_int")
+        _write_dataset(root, [[1, 1, 1.0, 1.0, 1.0]], [],
+                       dags_rows=[[1, 0, 0.0, 10.0, 1]], meta=meta)
+        with pytest.raises(DatasetError):
+            load(root)
+
+    def test_meta_nan_float_field_rejected(self, tmp_path):
+        meta = _valid_meta()
+        meta["pool_horizon_s"] = float("nan")  # NaN not finite
+        root = str(tmp_path / "meta_nan")
+        _write_dataset(root, [[1, 1, 1.0, 1.0, 1.0]], [],
+                       dags_rows=[[1, 0, 0.0, 10.0, 1]], meta=meta)
+        with pytest.raises(DatasetError):
+            load(root)
+
+    def test_meta_nvehicles_zero_rejected(self, tmp_path):
+        meta = _valid_meta()
+        meta["n_vehicles"] = 0
+        root = str(tmp_path / "meta_zero_veh")
+        _write_dataset(root, [[1, 1, 1.0, 1.0, 1.0]], [],
+                       dags_rows=[[1, 0, 0.0, 10.0, 1]], meta=meta)
+        with pytest.raises(DatasetError):
+            load(root)
