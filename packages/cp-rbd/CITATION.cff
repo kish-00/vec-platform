@@ -3,8 +3,7 @@ title: CP-RBD — Scenario-Adaptive Predictive Many-Objective DAG Resource Optim
 message: "If you use this software, please cite it using the metadata from this file."
 type: software
 authors:
-  - given-names: Kishore
-    family-names: V
+  - name: "Kish-00"
 repository-code: "https://github.com/kish-00/vec-platform/tree/main/packages/cp-rbd"
 url: "https://github.com/kish-00/vec-platform/tree/main/packages/cp-rbd"
 license: Apache-2.0
@@ -18,9 +17,6 @@ keywords:
   - multi-objective-optimization
   - reinforcement-learning
   - CP-RBD
-identifiers:
-  - type: doi
-    value: "TODO"
 abstract: >
   CP-RBD is a simulation framework for dependent-task DAG scheduling across a
   fleet of vehicles and road-side units (RSUs) in vehicular edge computing,

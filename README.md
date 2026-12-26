@@ -105,7 +105,7 @@ See `CITATION.cff`. The DOI will be assigned via Zenodo on the first tagged rele
 
 ```
 @software{vec-platform-2026,
-  author       = {Kishore V},
+  author       = {Kish-00},
   title        = {VEC Research Platform},
   year         = 2026,
   version      = {1.0.0},

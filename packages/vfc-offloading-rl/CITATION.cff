@@ -3,8 +3,7 @@ title: VFC-Offloading-RL — Deep Reinforcement Learning for Delay-Optimized Tas
 message: "If you use this software, please cite it using the metadata from this file."
 type: software
 authors:
-  - given-names: Kishore
-    family-names: V
+  - name: "Kish-00"
 repository-code: "https://github.com/kish-00/vec-platform/tree/main/packages/vfc-offloading-rl"
 url: "https://github.com/kish-00/vec-platform/tree/main/packages/vfc-offloading-rl"
 license: Apache-2.0
@@ -17,9 +16,6 @@ keywords:
   - deep-reinforcement-learning
   - gymnasium
   - VFC
-identifiers:
-  - type: doi
-    value: "TODO"
 abstract: >
   Custom Gymnasium environments and DRL training code for delay-optimized
   task offloading in vehicular fog computing. Three scenarios (5/10/20 client
