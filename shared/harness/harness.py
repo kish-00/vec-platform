@@ -15,6 +15,7 @@ register their algorithms under the common ``MethodAdapter`` interface.
 from __future__ import annotations
 
 import csv
+import math
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
@@ -111,6 +112,90 @@ class CompareHarness:
         return ComparisonReport(cells=[asdict(c) for c in cells],
                                 summary=agg,
                                 by_density=by_density_agg)
+
+    def paired_differences(
+        self, report: ComparisonReport, method_a: str, method_b: str,
+        metric: str,
+    ) -> Dict[str, object]:
+        """Paired per-cell difference between two methods at identical cells.
+
+        Cells are matched by (density, rep), which the harness runs with the
+        same seed (paired streams), so the difference controls for shared
+        arrival/contact randomness. Cells where either method is missing the
+        metric (or holds NaN/None) are excluded.
+
+        Returns the mean difference ``method_a - method_b``, its sample std,
+        a 95% CI (paired t), the pair count, and paired t / Wilcoxon p-values.
+        All values are JSON-safe (None when not computable).
+        """
+        from scipy import stats as _stats
+
+        by_method: Dict[str, Dict[Tuple[float, int], dict]] = {}
+        for c in report.cells:
+            by_method.setdefault(c["method"], {})[(c["density"], c["rep"])] = c
+
+        ca = by_method.get(method_a, {})
+        cb = by_method.get(method_b, {})
+        rows: List[Tuple[Tuple[float, int], float, float]] = []
+        for key in sorted(set(ca) & set(cb)):
+            ma = ca[key]["metrics"].get(metric)
+            mb = cb[key]["metrics"].get(metric)
+            if ma is None or mb is None:
+                continue
+            fa, fb = float(ma), float(mb)
+            if not (math.isfinite(fa) and math.isfinite(fb)):
+                continue
+            rows.append((key, fa, fb))
+
+        n = len(rows)
+        empty = {
+            "method_a": method_a, "method_b": method_b, "metric": metric,
+            "n_pairs": 0, "mean_diff": None, "std_diff": None,
+            "ci_lo": None, "ci_hi": None, "p_ttest": None,
+            "p_wilcoxon": None,
+            "pairs": [],
+        }
+        if n == 0:
+            return empty
+
+        diffs = [fa - fb for _, fa, fb in rows]
+        mean = sum(diffs) / n
+        std = float(np.std(diffs, ddof=1)) if n > 1 else 0.0
+        a_vals = [fa for _, fa, _ in rows]
+        b_vals = [fb for _, _, fb in rows]
+        if n > 1 and std > 0.0:
+            se = std / math.sqrt(n)
+            tcrit = float(_stats.t.ppf(0.975, n - 1))
+            ci_lo = mean - tcrit * se
+            ci_hi = mean + tcrit * se
+            _tres = _stats.ttest_rel(a_vals, b_vals)
+            p_ttest = float(_tres.pvalue)
+            if not math.isfinite(p_ttest):
+                p_ttest = None
+        else:
+            ci_lo = ci_hi = mean
+            p_ttest = None
+        if any(d != 0.0 for d in diffs):
+            try:
+                p_wilcoxon = float(_stats.wilcoxon(a_vals, b_vals).pvalue)
+            except ValueError:
+                p_wilcoxon = None
+        else:
+            p_wilcoxon = 1.0
+
+        return {
+            "method_a": method_a,
+            "method_b": method_b,
+            "metric": metric,
+            "n_pairs": n,
+            "mean_diff": float(mean),
+            "std_diff": std,
+            "ci_lo": float(ci_lo),
+            "ci_hi": float(ci_hi),
+            "p_ttest": p_ttest,
+            "p_wilcoxon": p_wilcoxon,
+            "pairs": [{"density": k[0], "rep": k[1]} for k, _, _ in rows],
+        }
 
     def to_csv(self, report: ComparisonReport, path: str | Path) -> None:
         path = Path(path)
