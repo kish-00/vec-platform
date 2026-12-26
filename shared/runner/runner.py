@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
@@ -40,18 +41,32 @@ def _slug_with_hash(value: str) -> str:
     return f"{slug}_{hashlib.sha256(value.encode()).hexdigest()[:8]}"
 
 
-def _coerce_metrics(metrics: Dict[str, float]) -> Dict[str, float]:
-    """Coerce numpy / decimal scalar values to plain Python float/int for JSON."""
-    out: Dict[str, float] = {}
+def _coerce_metrics(metrics: Dict[str, object]) -> Dict[str, object]:
+    """Coerce numpy / decimal scalar values to plain Python float/int for JSON.
+
+    Non-finite floats (NaN / Inf) become None so checkpoints are strict-JSON
+    safe (json.dump with allow_nan=False would otherwise raise). Cells read
+    back carry None for missing metrics; consumers such as the harness treat
+    None as NaN.
+    """
+    out: Dict[str, object] = {}
     for k, v in metrics.items():
-        if isinstance(v, (np.floating, np.integer)):
-            out[k] = v.item()
-        elif isinstance(v, float):
+        if isinstance(v, bool):
             out[k] = v
+        elif isinstance(v, (np.floating, np.integer)):
+            v = v.item()
+            out[k] = v if (isinstance(v, int) or math.isfinite(v)) else None
+        elif isinstance(v, float):
+            out[k] = v if math.isfinite(v) else None
         elif isinstance(v, int):
             out[k] = v  # keep Python int as int
         else:
-            out[k] = float(v)
+            try:
+                f = float(v)
+            except (TypeError, ValueError):
+                out[k] = v
+            else:
+                out[k] = f if math.isfinite(f) else None
     return out
 
 

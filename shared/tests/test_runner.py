@@ -127,6 +127,26 @@ class TestCheckpointResume:
         methods = {x["method"] for x in rows}
         assert methods == {"a/b", "a b"}
 
+    def test_nan_metrics_strict_json(self, tmp_path):
+        import json
+
+        def throw(value):
+            raise ValueError(f"non-strict JSON constant: {value}")
+
+        r = _fresh_runner(tmp_path, "nan")
+        r.run_cells(["A"], [1.0], 1,
+                    lambda *a: {"J_E": float("nan"), "J_D": 1.0, "Inf": float("inf")},
+                    scenario="s1")
+        files = glob.glob(str(tmp_path / "nan" / "cell_*.json"))
+        assert len(files) == 1
+        raw = open(files[0]).read()
+        assert "NaN" not in raw and "Infinity" not in raw
+        with open(files[0]) as fh:
+            data = json.load(fh, parse_constant=throw)
+        assert data["metrics"]["J_E"] is None
+        assert data["metrics"]["Inf"] is None
+        assert data["metrics"]["J_D"] == 1.0
+
     def test_slug_with_hash_disambiguates(self):
         from shared.runner import _slug_with_hash
         assert _slug_with_hash("a/b") != _slug_with_hash("a b")

@@ -100,3 +100,51 @@ class TestPairedSeeds:
         h.register(MethodAdapter("B", "pkg", adapter_run))
         h.run_all([0.5, 1.0], 2, scenario="s1")
         assert all(len(v) == 1 for v in seeds_seen.values()), seeds_seen
+
+
+class TestPairedDifferences:
+    def test_mean_diff_and_pvalues(self, tmp_path):
+        h = _fresh_harness(tmp_path, "pdiff")
+        values_a = {(0.5, 0): 1.0, (0.5, 1): 2.0, (1.0, 0): 3.0, (1.0, 1): 4.0}
+        values_b = {(0.5, 0): 0.5, (0.5, 1): 1.5, (1.0, 0): 2.5, (1.0, 1): 3.5}
+
+        def make(values):
+            def run(s, d, r, seed):
+                return {"J_E": values[(d, r)]}
+            return run
+
+        h.register(MethodAdapter("A", "pkg", make(values_a)))
+        h.register(MethodAdapter("B", "pkg", make(values_b)))
+        rep = h.run_all([0.5, 1.0], 2)
+        pd = h.paired_differences(rep, "A", "B", "J_E")
+        assert pd["n_pairs"] == 4
+        assert abs(pd["mean_diff"] - 0.5) < 1e-9
+        assert abs(pd["std_diff"]) < 1e-9
+        assert pd["ci_lo"] <= pd["mean_diff"] <= pd["ci_hi"]
+        assert pd["p_ttest"] is None  # zero variance -> no test
+        assert 0.0 <= pd["p_wilcoxon"] <= 1.0
+        assert 0.0 <= pd["p_wilcoxon"] <= 1.0
+        assert len(pd["pairs"]) == 4
+
+    def test_missing_metric_excludes_pairs(self, tmp_path):
+        h = _fresh_harness(tmp_path, "pdiffmiss")
+
+        def run_a(s, d, r, seed):
+            return {"J_E": 1.0}
+
+        def run_b(s, d, r, seed):
+            return {}
+
+        h.register(MethodAdapter("A", "pkg", run_a))
+        h.register(MethodAdapter("B", "pkg", run_b))
+        rep = h.run_all([0.5], 2)
+        pd = h.paired_differences(rep, "A", "B", "J_E")
+        assert pd["n_pairs"] == 0
+        assert pd["mean_diff"] is None
+        assert pd["p_ttest"] is None
+
+    def test_unknown_methods(self, tmp_path):
+        h = _fresh_harness(tmp_path, "pdiffunk")
+        h.register(MethodAdapter("A", "pkg", lambda s, d, r, seed: {"J_E": 1.0}))
+        rep = h.run_all([0.5], 1)
+        assert h.paired_differences(rep, "A", "ZZZ", "J_E")["n_pairs"] == 0
