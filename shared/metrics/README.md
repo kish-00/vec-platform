@@ -18,7 +18,7 @@ comparable. Pure NumPy; no heavy ML dependencies.
 |---|---|---|
 | R_adm | Admission rate | Fraction of offered DAGs admitted |
 | R_service | Service rate | Fraction of admitted DAGs meeting deadlines |
-| Coverage | Joint coverage | Mean pooled joint coverage across cells (target ≥ 0.975) |
+| Coverage | Joint coverage | Pooled simultaneous coverage over admitted cells: sum(covered) / sum(total), empty cells excluded (``joint_coverage_pooled``). ``joint_coverage`` is the unweighted mean of per-cell fractions. | target ≥ 0.975 |
 
 ## VFC metrics
 

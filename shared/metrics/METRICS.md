@@ -24,7 +24,7 @@ from vec_platform.metrics import energy, delay, load_imbalance, deadline_risk
 |---|---|---|---|
 | R_adm | Admission rate | Fraction of offered DAGs admitted | [0, 1] |
 | R_service | Service rate | Fraction of admitted DAGs meeting deadlines | [0, 1] |
-| Coverage | Joint coverage | Mean pooled joint coverage across cells | ≥ 0.975 |
+| Coverage | Joint coverage | Pooled simultaneous coverage over admitted cells: sum(covered) / sum(total), empty cells excluded (use ``joint_coverage_pooled``). ``joint_coverage`` remains the unweighted mean of per-cell fractions. | ≥ 0.975 |
 
 ## VFC metrics
 
