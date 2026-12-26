@@ -6,6 +6,39 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26
+
+First public release.
+
+### Added
+- CP-RBD test suite (`packages/cp-rbd/tests/`): unit tests for the DAG/Solution
+  data structures and generator, plus an end-to-end smoke test asserting the
+  `smoke_V50_all.csv` artefact contract (columns, all 7 algorithms, finite
+  positive metrics). Wired into CI as its own step (#32).
+- VFC import CI job on Python 3.10/3.11 (`vfc-import`) installing the pinned
+  torch/SB3 stack and asserting `import vfcenv` — experimental package,
+  surfaced but not gating the release (#34).
+- `CONTRIBUTING.md` (branch + PR workflow, local verification commands),
+  `CHANGELOG.md`, `SECURITY.md` (#30).
+
+### Changed
+- README: framed as a public research artefact with the Option A certified
+  deadline-risk conformal layer as the headline contribution; full 5-step CI
+  matrix documented; VFC marked experimental (Python 3.10/3.11) with the
+  separate-venv quick start (#30).
+- `docs/references/REFERENCES.md` rewritten to match the actual reference
+  files across `docs/references/` and `packages/sacra-pf/`, with a
+  redistribution note for third-party publisher PDFs (#36).
+
+### Removed
+- Runtime resume checkpoints (`packages/*/results*/checkpoint.json`, ~15 MB)
+  and a tracked agent `.codegraph` symlink are no longer version-controlled;
+  both are git-ignored (#30).
+
+### Notes
+- Open research follow-ups tracked in issues #28 (battery-aware joint
+  admission) and #29 (n_min=30 calibration cliff).
+
 ## [0.9.0] - 2026-12-26
 
 Pre-public preview of the research platform. This entry summarises the history
