@@ -7,9 +7,10 @@ replay paths — enabling apples-to-apples comparison.
 
 Status
 ------
-Scaffold. Package runners register their algorithms under a common
-``MethodAdapter`` interface; unification is the next milestone after
-consolidation.
+Adapters exist per package (``packages/cp-rbd/src/adapters.py``,
+``packages/sacra-pf/src/adapters_sacra.py``); ``scripts/cross_package_smoke.py``
+runs the first cross-package comparison through this harness. Package runners
+register their algorithms under the common ``MethodAdapter`` interface.
 """
 from __future__ import annotations
 

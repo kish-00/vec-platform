@@ -74,15 +74,17 @@ vec-platform/
 ├── requirements-vfc.txt     VFC RL stack (Python 3.10/3.11)
 ├── .gitignore
 ├── .github/workflows/ci.yml GitHub Actions smoke test + SACRA-PF suite
-├── packages/                three research artefacts
+├── packages/                research artefacts
 │   ├── cp-rbd/              CP-RBD DAG scheduler (+ docs: audit, conformance, figure guide)
 │   ├── sacra-pf/            SACRA-PF admission control (+ tests/)
-│   └── vfc-offloading-rl/   VFC offloading RL envs
+│   ├── vfc-offloading-rl/   VFC offloading RL envs
+│   └── deadline-risk/       Option A bridge: certified deadline-risk admission over CP-RBD schedules
 ├── shared/                  cross-cutting infrastructure
 │   ├── schema/              V1–V11 dataset contract
 │   ├── runner/              experiment runner scaffold
 │   ├── harness/             unified comparison harness scaffold
-│   └── metrics/             shared metric definitions
+│   ├── metrics/             shared metric definitions
+│   └── conformal/           certified deadline-risk conformal layer (Option A)
 ├── docs/                    architecture, API, reproducibility, references
 │   ├── architecture/ARCHITECTURE.md
 │   ├── api/API.md
