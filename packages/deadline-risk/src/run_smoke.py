@@ -37,9 +37,13 @@ def main():
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     if rows:
-        fields = list(rows[0].keys())
+        fields: list = []
+        for row in rows:
+            for k in row:
+                if k not in fields:
+                    fields.append(k)
         with open(out, "w", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=fields)
+            w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
             w.writeheader()
             w.writerows(rows)
     print("wrote", out)
