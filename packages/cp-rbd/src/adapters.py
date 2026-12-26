@@ -22,6 +22,7 @@ for _p in (str(_REPO), str(_REPO / "packages" / "deadline-risk" / "src")):
 from shared.harness import MethodAdapter  # noqa: E402
 
 import bridge as dr_bridge  # noqa: E402
+import sacra_bridge  # noqa: E402
 
 ALGOS = ["Local", "FullEdge", "Random", "Greedy", "DQN", "TD3", "CP-RBD"]
 
@@ -53,6 +54,20 @@ def make_cprbd_adapter(algo: str, policy: str = "none") -> MethodAdapter:
     def run(scenario: str, density: float, rep: int, seed: int) -> Dict[str, float]:
         cell = dr_bridge.run_cprbd_cell(algo, int(density), int(rep), int(seed),
                                         n_slots=4)
+        if policy == "sacraConf":
+            sp = sacra_bridge.evaluate_sacra_policy(cell)
+            out = {
+                "R_adm": sp["R_adm"],
+                "R_service": sp["R_service"],
+                "R_miss": sp["R_miss"],
+                "J_D": float("nan"),
+                "J_E": float("nan"),
+                "offered": sp["offered"],
+                "Coverage": sp["cov_joint_admitted"],
+                "n_admitted": sp["n_admitted"],
+                "q_finite": sp["q_finite"],
+            }
+            return out
         pols = dr_bridge.evaluate_policies(cell)
         return _flatten(pols[policy], policy)
 
@@ -64,5 +79,7 @@ def register_all(harness) -> None:
         harness.register(make_cprbd_adapter(algo, "none"))
     harness.register(make_cprbd_adapter("CP-RBD", "confDR"))
     harness.register(make_cprbd_adapter("CP-RBD", "gauss"))
+    harness.register(make_cprbd_adapter("CP-RBD", "sacraConf"))
     harness.register(make_cprbd_adapter("Greedy", "confDR"))
+    harness.register(make_cprbd_adapter("Greedy", "sacraConf"))
     harness.register(make_cprbd_adapter("TD3", "confDR"))

@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bridge  # noqa: E402
+import sacra_bridge  # noqa: E402
 
 ALGOS = ["Local", "FullEdge", "Random", "Greedy", "DQN", "TD3", "CP-RBD"]
 
@@ -33,6 +34,10 @@ def main():
                     row = {"algo": algo, "V": V, "rep": rep, "policy": pol}
                     row.update({k: v for k, v in m.items()})
                     rows.append(row)
+                sp = sacra_bridge.evaluate_sacra_policy(cell)
+                row = {"algo": algo, "V": V, "rep": rep, "policy": "sacraConf"}
+                row.update({k: v for k, v in sp.items()})
+                rows.append(row)
                 print(f"{algo} V={V} rep={rep} done", flush=True)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
