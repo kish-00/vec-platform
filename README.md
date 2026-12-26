@@ -41,10 +41,16 @@ python3 run_with_real_data.py --smoke
 cd ../../sacra-pf/src
 python3 scripts/run_experiments.py --help
 
-# 4. Run VFC environments
+# 4. Run VFC environments (Python 3.10/3.11 for torch stack;
+#    Python 3.14 needs a stubbed stable_baselines3 import)
 cd ../../vfc-offloading-rl/src
 python3 vfcenv.py
 ```
+
+> **Python version note:** CP-RBD and SACRA-PF run on Python 3.14.
+> VFC-Offloading-RL's full RL stack (torch, stable-baselines3) requires
+> Python 3.10/3.11 — no 3.14 wheels exist yet. Core VFC env logic can be
+> exercised without torch by stubbing the `stable_baselines3` import.
 
 ## Repository layout
 

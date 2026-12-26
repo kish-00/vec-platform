@@ -1,4 +1,9 @@
 # VFC-Offloading-RL specific dependencies
+# NOTE: torch / stable-baselines3 require Python < 3.14 (no 3.14 wheels yet).
+# The core env code (vfcenv.py) imports stable_baselines3.PPO at module load,
+# so `import vfcenv` only works on Python 3.10/3.11 with this full stack.
+# Core env logic can be exercised without torch by stubbing that import.
+
 Ciw==3.2.0
 networkx==3.3
 numpy==1.26.4
