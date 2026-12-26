@@ -3,8 +3,7 @@ title: SACRA-PF — Statistics-Guaranteed Admission Control and Conformal Resour
 message: "If you use this software, please cite it using the metadata from this file."
 type: software
 authors:
-  - given-names: Kishore
-    family-names: V
+  - name: "Kish-00"
 repository-code: "https://github.com/kish-00/vec-platform/tree/main/packages/sacra-pf"
 url: "https://github.com/kish-00/vec-platform/tree/main/packages/sacra-pf"
 license: Apache-2.0
@@ -18,9 +17,6 @@ keywords:
   - pareto-filtering
   - multi-objective
   - SACRA-PF
-identifiers:
-  - type: doi
-    value: "TODO"
 abstract: >
   SACRA-PF is a complete, tested implementation of admission control with
   statistical guarantees in vehicular edge computing (VEC). It maps every
