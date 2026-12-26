@@ -6,14 +6,14 @@ It includes the upstream CP-RBD optimizer, six baselines (Local, FullEdge, Rando
 
 ## Status
 
-This repository is a restructured, release-ready snapshot of the CP-RBD research artefact. It has been audited and two correctness gaps are tracked:
+This repository is a restructured, release-ready snapshot of the CP-RBD research artefact. It has been audited; the two correctness gaps from the audit (TD3 actor update, Eq. 29 risk-bounded slack) are implemented:
 
-| Gap | Issue | Severity | Fix |
-|---|---|---|---|
-| TD3 actor | Actor gradient computed but never applied (`_update_actor` defined, not called) | High | Wire `self._update_actor(batch_size)` into `train_step` |
-| Risk-bounded constraint | `beta_safety` computed but never enforced as a chance constraint | High | Implement `μ + β·σ ≤ T_max` in `estimate_reliability` |
+| Gap | Status |
+|---|---|
+| TD3 actor | Fixed — `_update_actor(batch_size)` is wired into `train_step` (`baselines.py:604`); deterministic policy gradient applied every `policy_delay` critic updates |
+| Risk-bounded constraint | Fixed — `sol.safety_slack` = normalized `μ + β·σ − T_max` (Eq. 29) computed in `estimate_reliability` (`resource_manager.py:278-279`) and used as the optimizer's smooth risk penalty; reported `J_R` remains the pure Monte-Carlo violation fraction |
 
-See `docs/AUDIT.md` for the full audit (5 gaps, fix order, and reproducibility notes). These are scheduled for Phase 2 before any new research extensions.
+See `docs/AUDIT.md` and `docs/CONFORMANCE_AUDIT.md` for the full audit, fix history, and remaining reproducibility notes (GAP-3 comparison table, GAP-4 default R, GAP-5 Pareto grid).
 
 ## Quick start
 

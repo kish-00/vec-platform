@@ -26,5 +26,7 @@ shared/
 
 Each package owns its domain logic and runner integration. The `shared/`
 layer owns the contract (schema, metrics) and cross-package orchestration
-(runner, harness). No package imports another package's internals; they meet
-only through `shared/`.
+(runner, harness). Packages meet through `shared/`, with thin adapters in
+`packages/*/src` wrapping package methods for the harness; the Option A
+bridge (`packages/deadline-risk/src`) additionally imports CP-RBD and
+SACRA-PF internals to score their placements through the conformal layer.
