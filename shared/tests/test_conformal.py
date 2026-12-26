@@ -105,6 +105,44 @@ def test_coverage_simulation_iid():
     assert cov <= 1.0 - alpha + 0.05
 
 
+def test_fit_split_disjoint_pools():
+    # Scale-pool records have zero residual (floored scale), quantile-pool
+    # records carry the scores; q must come from the quantile sub-pool only.
+    n = 30
+    scale_recs = _recs(0, [5.0] * 18, [5.0] * 18, [99.0] * 18)   # zero residual
+    quant_recs = _recs(0, [0.0] * 12, list(range(1, 13)), [99.0] * 12)
+    split = ConformalDR.fit_split(scale_recs + quant_recs, alpha=0.1,
+                                  n_min=1, s_min=1e-6)
+    # 18 scale records (floor scale 1e-6), 12 quant records; scores are
+    # already normalised by the scale; k = ceil(13*0.9) = 12 -> 12th smallest
+    # score = 12 / 1e-6 = 12e6
+    assert split.scales[0][0] == pytest.approx(1e-6)
+    assert split.q == pytest.approx(12e6)
+
+    # Quantile pool too small for the order statistic -> cease admission.
+    recs20 = _recs(0, [0.0] * 20, list(range(1, 21)), [99.0] * 20)
+    split20 = ConformalDR.fit_split(recs20, alpha=0.1, n_min=1, s_min=1e-6)
+    # 12 quant records ... actually 20 -> 12 scale, 8 quant; k = ceil(9*0.9) = 9 > 8
+    assert split20.q == math.inf
+
+
+def test_fit_split_coverage_simulation_iid():
+    rng = np.random.default_rng(11)
+    alpha = 0.1
+    n_cal = 800
+    cal = ConformalDR.fit_scales([], alpha=alpha, n_min=1, s_min=1e-9)
+    cal.scales = {0: (1.0, n_cal)}
+    recs = _recs(0, [0.0] * n_cal, np.abs(rng.normal(0, 1, n_cal)).tolist(),
+                 [99.0] * n_cal)
+    split = ConformalDR.fit_split(recs, alpha=alpha, n_min=1, s_min=1e-9)
+    test = np.abs(rng.normal(0, 1, 4000))
+    tres_recs = _recs(0, [0.0] * len(test), test.tolist(), [99.0] * len(test))
+    bounds = [split.bound(0, 0.0)[0] for _ in tres_recs]
+    cov = np.mean([r.t_real <= b for r, b in zip(tres_recs, bounds)])
+    assert cov >= 1.0 - alpha - 0.03
+    assert cov <= 1.0 - alpha + 0.05
+
+
 def test_gaussian_comparator():
     g = GaussianDR(beta=1.645)
     assert g.bound(10.0, 2.0) == pytest.approx(10.0 + 1.645 * 2.0)
