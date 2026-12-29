@@ -25,6 +25,8 @@ class RBDSimulationConfig:
     max_storage_per_server: int = 3       # max cached services
 
     # ------------------ DAG Tasks ------------------
+    # rng.integers high bound is exclusive; code adds +1 at call sites
+    # so num_apps_per_vehicle=(1,3) gives 1–3 apps and subtasks_per_app=(4,12) gives 4–12 subtasks
     num_apps_per_vehicle: Tuple[int, int] = (1, 3)
     subtasks_per_app: Tuple[int, int] = (4, 12)
     subtask_workload_range: Tuple[float, float] = (0.5, 5.0)  # Giga-cycles
@@ -40,6 +42,7 @@ class RBDSimulationConfig:
     sigma2: float = 1e-9                  # noise power
     path_loss_exp: float = 3.0
     path_loss_const: float = 1e-3
+    bitrate_backhaul: float = 10e9        # backhaul wired rate (bit/s), ~10 Gbps
 
     # ------------------ Reliability (Eq 29) ------------------
     beta_safety: float = 2.0              # safety factor for mean-variance bound

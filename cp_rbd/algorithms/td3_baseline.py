@@ -136,10 +136,23 @@ class TD3Baseline:
         self.replay = ReplayBuffer(config.td3_buffer_size, state_dim, act_dim,
                                    rng=self._noise_rng)
 
-    def _get_state(self) -> np.ndarray:
+    def _get_state(self, sol: CPRBDSolution = None) -> np.ndarray:
         s = np.zeros(self.s_dim, dtype=np.float32)
+        # Per-vehicle normalized position (2 dims)
         s[0:2] = self.net.vehicle_positions[0] / self.cfg.area_size[0]
+        # Per-RSU availability mask (R dims)
         s[2:2+self.R] = self.net.available[0]
+        # Per-server load (R dims): fraction of MEC CPU capacity used per server
+        if sol is not None:
+            server_load = np.zeros(self.R)
+            for i, (v, a, s_idx) in enumerate(self.net.app_map):
+                r = sol.offload_target[i]
+                if 0 <= r < self.R:
+                    server_load[r] += sol.cpu_freq[i]
+            for r in range(self.R):
+                s[2+self.R+r] = server_load[r] / max(self.net.F_edge_max[r], 1e6)
+        else:
+            s[2+self.R:2+2*self.R] = 0.0  # no load info without a solution
         return s
 
     def _act(self, state: np.ndarray, noise_scale: float = 0.0) -> np.ndarray:
@@ -153,34 +166,48 @@ class TD3Baseline:
     def _apply_action(self, action: np.ndarray, rng: np.random.Generator) -> CPRBDSolution:
         sol = CPRBDSolution(self.cfg, self.N)
 
-        off_bias = (action[:self.V] + 1) / 2
-        cpu_bias = (action[self.V:2*self.V] + 1) / 2
+        # Rescale all action dimensions from tanh [-1,1] to proper ranges
+        # Action layout (total dims = 2V + 2VR):
+        #   off_bias: action[0:V]           -> [0,1] per vehicle
+        #   cpu_bias: action[V:2V]          -> [0,1] per vehicle
+        #   P_fracs: action[2V:2V+VR]     -> [0,1] per vehicle-RSU pair, scaled to [0,P_max]
+        #   B_fracs: action[2V+VR:2V+2VR] -> [0,1] per vehicle-RSU pair, scaled to [0,B_vehicle_edge/V]
+        # Relative indices within each slice:
+        #   off_bias[v]       = v
+        #   cpu_bias[v]       = v
+        #   P_fracs_rel(v,r)  = v*R + r   (0..V*R-1)
+        #   B_fracs_rel(v,r)  = v*R + r   (0..V*R-1)
+
+        # offload_bias: [0,1] per vehicle
+        off_bias = (action[:self.V] + 1.0) / 2.0
+        # cpu_bias: [0,1] per vehicle
+        cpu_bias = (action[self.V:2*self.V] + 1.0) / 2.0
+        # power fraction: [0,1] per vehicle-RSU pair
+        P_fracs = (action[2*self.V:2*self.V+self.V*self.R] + 1.0) / 2.0
+        # bandwidth fraction: [0,1] per vehicle-RSU pair
+        B_fracs = (action[2*self.V+self.V*self.R:2*self.V+2*self.V*self.R] + 1.0) / 2.0
 
         for i, (v, a, s) in enumerate(self.net.app_map):
-            bias = off_bias[v] if v < self.V else 0.5
+            bias = off_bias[v]
             if bias < 0.33:
-                sol.offload_target[i] = -1
-                sol.cpu_freq[i] = self.cfg.F_local * (cpu_bias[v] * 0.5 + 0.5)
+                sol.offload_target[i] = -1  # local
+                sol.cpu_freq[i] = self.cfg.F_local * cpu_bias[v]
             elif bias < 0.66:
                 avail = [r for r in range(self.R) if self.net.available[v, r] > 0]
                 if avail:
                     sol.offload_target[i] = int(rng.choice(avail))
                 else:
                     sol.offload_target[i] = self.cfg.num_mec_servers
-                sol.cpu_freq[i] = self.cfg.F_edge * (cpu_bias[v] * 0.5 + 0.5)
+                sol.cpu_freq[i] = self.cfg.F_edge * cpu_bias[v]
             else:
-                sol.offload_target[i] = self.cfg.num_mec_servers
-                sol.cpu_freq[i] = self.cfg.F_cloud * 0.5
+                sol.offload_target[i] = self.cfg.num_mec_servers  # cloud
+                sol.cpu_freq[i] = self.cfg.F_cloud * cpu_bias[v]
 
         for v in range(self.V):
             for r in range(self.R):
-                idx = 2*self.V + v * self.R + r
-                sol.P_tx[v, r] = action[idx] if idx < len(action) else self.cfg.P_max
-                idx2 = 2*self.V + self.V * self.R + v * self.R + r
-                if idx2 < len(action):
-                    sol.B_alloc[v, r] = ((action[idx2] + 1) / 2) * self.cfg.B_vehicle_edge / max(self.V, 1)
-                else:
-                    sol.B_alloc[v, r] = self.cfg.B_vehicle_edge / max(self.V, 1)
+                rel_idx = v * self.R + r  # relative index within P_fracs/B_fracs slices
+                sol.P_tx[v, r] = P_fracs[rel_idx] * self.cfg.P_max
+                sol.B_alloc[v, r] = B_fracs[rel_idx] * self.cfg.B_vehicle_edge / max(self.V, 1)
 
         self.obj.evaluate(sol)
         return sol
@@ -205,7 +232,7 @@ class TD3Baseline:
 
         for ep in range(self.cfg.td3_episodes):
             sol = self._random_solution(rng)
-            state = self._get_state()
+            state = self._get_state(sol)
             action = self._act(state, noise_scale=self.policy_noise)
 
             new_sol = self._apply_action(action, rng)
@@ -213,7 +240,8 @@ class TD3Baseline:
             if new_sol.constraint_violations > 1e-6:
                 reward -= 100.0 * new_sol.constraint_violations
 
-            self.replay.add(state.copy(), action.copy(), reward, self._get_state().copy())
+            self.replay.add(state.copy(), action.copy(), reward,
+                            self._get_state(new_sol).copy())
 
             if len(self.replay) > self.batch_size:
                 self._train_step()
