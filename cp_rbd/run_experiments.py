@@ -35,7 +35,6 @@ def main():
         seed = 42
         rng = np.random.default_rng(seed)
         network = VECNetwork(config, rng)
-        obj_calc = ObjectiveCalculator(network)
 
         print(f'\nNetwork: V={config.num_vehicles}, R={config.num_mec_servers}')
         print(f'Total subtasks: {network.total_subtasks}')
@@ -44,7 +43,7 @@ def main():
         csv_path = run_single_config(config, seed, output_dir)
         print(f'\nResults saved to {csv_path}')
 
-        print(f'\nGenerating figures from single-run results...')
+        print('\nGenerating figures from single-run results...')
         figures_dir = os.path.join(output_dir, 'figures')
         generate_all_figures(output_dir, figures_dir)
         print(f'Figures saved to {figures_dir}/')
@@ -74,7 +73,7 @@ def main():
     print('ALL DONE.')
     print(f'  Data:     {output_dir}/')
     print(f'  Figures:  {figures_dir}/')
-    print(f'  Run with --quick for faster demo, --single for single config test.')
+    print('  Run with --quick for faster demo, --single for single config test.')
 
 
 if __name__ == '__main__':

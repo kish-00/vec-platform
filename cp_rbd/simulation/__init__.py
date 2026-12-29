@@ -138,7 +138,6 @@ def run_parameter_sweep(
 
 def _generate_rsu_positions(R: int) -> List[Tuple[float, float]]:
     positions = []
-    area = 1000.0
     if R == 1:
         positions = [(500, 500)]
     elif R == 2:

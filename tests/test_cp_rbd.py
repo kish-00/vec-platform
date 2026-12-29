@@ -2,7 +2,8 @@
 import unittest
 import numpy as np
 import torch
-import tempfile, os
+import tempfile
+import os
 from cp_rbd.config import RBDSimulationConfig
 from cp_rbd.models import VECNetwork, CPRBDSolution, DAGApplication
 from cp_rbd.algorithms import CPRBD, TD3Baseline, LocalOnly, FullEdgeOffload, RandomOffload
@@ -157,7 +158,6 @@ class TestTD3Baseline(unittest.TestCase):
 
     def test_private_train_step_updates(self):
         state_dim = 2 + self.cfg.num_mec_servers + self.cfg.num_mec_servers
-        act_dim = self.td3.a_dim
         state = np.random.randn(state_dim).astype(np.float32)
         for _ in range(self.cfg.td3_batch_size + 1):
             action = self.td3._act(state)
