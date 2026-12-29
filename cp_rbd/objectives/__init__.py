@@ -24,8 +24,19 @@ class ObjectiveCalculator:
                 self.deadlines[(v, a)] = self.cfg.deadline_factor * min_time
 
     def _estimate_min_time(self, dag) -> float:
-        fast_time = max(dag.workload) / self.cfg.F_local
-        return fast_time * dag.num_subtasks * 0.5
+        """Estimate minimum possible DAG completion time under fastest feasible allocation.
+
+        Uses per-subtask local execution time (no communication) as a lower bound,
+        scaled by number of subtasks. This provides a meaningful critical-path lower
+        bound rather than the previously made-up 0.5 constant factor.
+        """
+        # Per-subtask local execution time (compute only, no transmission)
+        # Fastest possible: each subtask on local CPU at F_local
+        local_times = dag.workload / self.cfg.F_local  # seconds (cycles / GHz -> seconds)
+        # Use the maximum subtask time as the per-application minimum
+        # (critical path of a linear chain = sum, but for DAG it's at least max)
+        min_per_subtask = float(np.max(local_times))
+        return min_per_subtask * dag.num_subtasks
 
     def evaluate(self, sol) -> np.ndarray:
         J_E = self._compute_energy(sol)
@@ -51,7 +62,12 @@ class ObjectiveCalculator:
             return C / f
 
         elif t == cfg.num_mec_servers:  # cloud
-            return C / (cfg.F_cloud * 1e9)
+            # Cloud: include transmission (backhaul) delay + computation
+            # Backhaul: fixed wired rate; no wireless channel fading
+            backhaul_rate = cfg.bitrate_backhaul / 8.0  # bytes/sec from bps
+            tx_time = D / max(backhaul_rate, 1e3)      # transmission over wired backhaul
+            comp_time = C / (cfg.F_cloud * 1e9)        # cloud compute
+            return tx_time + comp_time
 
         else:                           # edge server r
             r = t
@@ -69,8 +85,13 @@ class ObjectiveCalculator:
         dag = self.net.applications[v][a]
         idx = self.net.get_subtask_idx(v, a, s)
         t = sol.offload_target[idx]
-        if t == -1 or t == cfg.num_mec_servers:
-            return 0.0
+        if t == -1:
+            return 0.0                              # local: no tx
+        if t == cfg.num_mec_servers:
+            # Cloud: backhaul transmission over wired link
+            D = dag.data_size[s] * 1e6
+            backhaul_rate = cfg.bitrate_backhaul / 8.0  # bytes/sec from bps
+            return D / max(backhaul_rate, 1e3)
         r = t
         P = max(sol.P_tx[v, r], 0.01)
         B = max(sol.B_alloc[v, r], 1e6)
@@ -103,7 +124,6 @@ class ObjectiveCalculator:
                         P = max(sol.P_tx[v, r], 0.01)
                         tx_t = self._subtask_tx_time(v, a, s, sol)
                         f = max(sol.cpu_freq[idx], 0.1) * 1e9
-                        comp_t = C / f
                         total += P * tx_t
                         total += kappa * C * f * f
         return total

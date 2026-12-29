@@ -49,10 +49,12 @@ class VECNetwork:
         self.applications: dict = {}  # {vehicle_id: [DAGApplication, ...]}
         self.app_map: list = []       # [(v, app_idx, subtask_idx), ...] flat list
         for v in range(V):
-            num_apps = int(rng.integers(*config.num_apps_per_vehicle))
+            num_apps = int(rng.integers(config.num_apps_per_vehicle[0],
+                                        config.num_apps_per_vehicle[1] + 1))
             apps = []
             for _ in range(num_apps):
-                n = int(rng.integers(*config.subtasks_per_app))
+                n = int(rng.integers(config.subtasks_per_app[0],
+                                     config.subtasks_per_app[1] + 1))
                 dag = DAGApplication(
                     num_subtasks=n, rng=rng,
                     workload_range=config.subtask_workload_range,

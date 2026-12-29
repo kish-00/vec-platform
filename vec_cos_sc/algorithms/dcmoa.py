@@ -141,6 +141,8 @@ class DCMOA(AlgorithmBase):
         S: list = [[] for _ in range(n)]
         dom_count = [0] * n
         rank = [0] * n
+        # Map from solution object to its index (for O(1) lookup)
+        sol_to_idx = {id(sol): i for i, sol in enumerate(sols)}
         fronts: list = [[]]
         for i in range(n):
             for j in range(n):
@@ -157,7 +159,7 @@ class DCMOA(AlgorithmBase):
         while fronts[i]:
             next_front: list = []
             for p in fronts[i]:
-                idx = sols.index(p)
+                idx = sol_to_idx[id(p)]
                 for q_idx in S[idx]:
                     dom_count[q_idx] -= 1
                     if dom_count[q_idx] == 0:
@@ -168,6 +170,10 @@ class DCMOA(AlgorithmBase):
         return [f for f in fronts if f]
 
     def _dominates(self, a: np.ndarray, b: np.ndarray) -> bool:
+        # NaN guard: if either objective set contains NaN, solutions are
+        # considered non-dominant w.r.t. each other (archive will not bloat)
+        if np.any(np.isnan(a)) or np.any(np.isnan(b)):
+            return False
         return bool(np.all(a <= b) and np.any(a < b))
 
     def _crowding_distance(self, front: list) -> None:
