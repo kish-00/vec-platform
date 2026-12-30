@@ -14,4 +14,4 @@ ignore = [
 exclude = [".venv", "__pycache__", ".git", "build", "dist", "*.egg-info"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["cp_rbd", "vec_cos_sc"]
+known-first-party = ["vec_cos_sc"]

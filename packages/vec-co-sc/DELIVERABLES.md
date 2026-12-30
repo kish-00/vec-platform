@@ -1,3 +1,10 @@
+> **Superseded snapshot.** This package is absorbed into
+> [`vec-platform`](https://github.com/kish-00/vec-platform) (DOI
+> 10.5281/zenodo.25667870). The canonical CP-RBD implementation is
+> `packages/cp-rbd/`; this directory preserves the CO-SC framework
+> (DCMOA, MADDPG, MATD3) and its historical results. Do not add new
+> CP-RBD features here.
+>
 # Deliverables Map
 
 This document summarizes every deliverable produced by the CP-RBD simulation framework.
