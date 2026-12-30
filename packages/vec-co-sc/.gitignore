@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+
+# Environment
+.env
+.venv
+venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git merge artifacts
+*.orig
+
+# OpenCode / AI agent config
+.opencode/
+.sisyphus/
+CLAUDE.md
+
+# Generated results (run ./cp_rbd/run_experiments.py to reproduce)
+cp_rbd_results/
+outputs/
+
+# Non-source artifacts at root
+*.png
+*.pdf
