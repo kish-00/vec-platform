@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- `packages/vec-co-sc/`: CO-SC framework (DCMOA, MADDPG, MATD3, NEBS,
+  RandomSearch), absorbed from the legacy `vec-cos-sc` repository with full
+  git history via `git subtree add` (22 commits). The legacy `cp_rbd` copy is
+  intentionally omitted: `packages/cp-rbd/` is the audited, DOI'd canonical
+  implementation.
+- CI job `cosc-test` (Python 3.11/3.12, CPU torch) running the 73 CO-SC tests.
+
 ## [1.0.0] - 2026-12-26
 
 First public release.

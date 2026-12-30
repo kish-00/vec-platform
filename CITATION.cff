@@ -23,6 +23,8 @@ keywords:
   - admission-control
   - conformal-prediction
   - reinforcement-learning
+  - service-caching
+  - multi-agent-reinforcement-learning
 abstract: >
   Unified research platform consolidating three vehicular edge computing
   artefacts: CP-RBD (many-objective DAG scheduling), SACRA-PF (admission

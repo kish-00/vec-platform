@@ -7,13 +7,14 @@
 task offloading, DAG scheduling, and admission control with statistical guarantees. Code and
 results are released for reproduction and citation; see `CITATION.cff`.
 
-It consolidates three research artefacts into one codebase:
+It consolidates four research artefacts into one codebase:
 
 | Package | Focus | Key contribution |
 |---|---|---|
 | `packages/cp-rbd/` | Many-objective DAG scheduling (energy × delay × load × risk) | CP-RBD optimizer + 7 baselines (Local, FullEdge, Random, Greedy, DQN, TD3, CP-RBD), real AVN/EV data adapter |
 | `packages/sacra-pf/` | Admission control with statistical guarantees | SACRA-PF conformal layer, Pareto filtering, 13 baselines + 4 ablations, certified coverage ≥ 0.975 |
 | `packages/vfc-offloading-rl/` | VFC offloading delay optimization | Gymnasium environments (5/10/20 vehicles), DRL vs greedy/conventional baselines |
+| `packages/vec-co-sc/` | Joint computation offloading & service caching | DCMOA, MADDPG, MATD3 + NEBS/RandomSearch baselines |
 
 Shared infrastructure:
 - `shared/schema/` — common dataset schema (V1–V11) for zero-modification ingestion
