@@ -1,0 +1,17 @@
+[project]
+name = "vec-cos-sc"
+version = "0.1.0"
+
+[tool.ruff.lint]
+select = ["E", "F"]
+ignore = [
+    # F401: unused import — many pre-existing, out of scope for this cleanup
+    "F401",
+    # E501: line too long — research code often has longer lines
+    "E501",
+]
+# Exclude vendor and virtualenv dirs
+exclude = [".venv", "__pycache__", ".git", "build", "dist", "*.egg-info"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["vec_cos_sc"]

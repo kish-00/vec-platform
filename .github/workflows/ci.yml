@@ -50,6 +50,40 @@ jobs:
           python scripts/cross_package_smoke.py \
             --densities 30 --reps 1 --out /tmp/cross_package_smoke
 
+  cosc-test:
+    name: CO-SC tests (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: [ "3.11", "3.12" ]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install CO-SC dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r packages/vec-co-sc/requirements.txt
+
+      - name: Syntax check
+        run: python -m compileall -q packages/vec-co-sc/vec_cos_sc packages/vec-co-sc/tests
+
+      - name: Verify torch import
+        run: python -c "import torch; print(f'torch {torch.__version__} OK')"
+
+      - name: Run CO-SC tests
+        working-directory: packages/vec-co-sc
+        env:
+          PYTHONPATH: .
+        run: python -m unittest discover tests -v
+
   vfc-import:
     # VFC-Offloading-RL is experimental and pins a torch/SB3 stack that has no
     # wheels for Python 3.14, so it runs in its own job on 3.10/3.11 with
