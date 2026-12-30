@@ -32,6 +32,6 @@ scipy==1.14.0
 six==1.16.0
 stable-baselines3==2.3.2
 sympy==1.12
-torch==2.3.0
+torch==2.13.0
 typing-extensions==4.11.0
 tzdata==2024.1
